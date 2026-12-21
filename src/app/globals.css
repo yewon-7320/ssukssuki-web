@@ -1,0 +1,7 @@
+/* Tailwind 유틸리티 레이어 (프리플라이트는 쑥쑥이 오브제 보드 CSS의 자체 리셋과 충돌하지 않도록 생략) */
+@tailwind utilities;
+
+html {
+  background: #f7f5f0;
+  -webkit-tap-highlight-color: transparent;
+}

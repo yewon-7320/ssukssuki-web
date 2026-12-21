@@ -1,0 +1,282 @@
+{
+  "layout-360x660": {
+    "ten_tiles": {
+      "pass": true,
+      "extra": "['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community']"
+    },
+    "all_widget_keys": {
+      "pass": true,
+      "extra": "['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community']"
+    },
+    "no_page_scroll": {
+      "pass": true,
+      "extra": "{'vh': 660, 'htmlScroll': 660, 'bodyScroll': 660, 'appClient': 660, 'appScroll': 660, 'boardClient': 470, 'boardScroll': 470}"
+    },
+    "no_horizontal_overflow": {
+      "pass": true,
+      "extra": "{'diff': 0, 'off': []}"
+    },
+    "tiles_inside_viewport_no_clip": {
+      "pass": true,
+      "extra": "[]"
+    },
+    "footer_visible": {
+      "pass": true,
+      "extra": "{'top': 610, 'bottom': 654, 'left': 14, 'right': 346}"
+    },
+    "scrollY_stays_zero": {
+      "pass": true,
+      "extra": "0"
+    },
+    "no_console_errors": {
+      "pass": true,
+      "extra": "[]"
+    }
+  },
+  "layout-390x844": {
+    "ten_tiles": {
+      "pass": true,
+      "extra": "['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community']"
+    },
+    "all_widget_keys": {
+      "pass": true,
+      "extra": "['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community']"
+    },
+    "no_page_scroll": {
+      "pass": true,
+      "extra": "{'vh': 844, 'htmlScroll': 844, 'bodyScroll': 844, 'appClient': 844, 'appScroll': 844, 'boardClient': 654, 'boardScroll': 654}"
+    },
+    "no_horizontal_overflow": {
+      "pass": true,
+      "extra": "{'diff': 0, 'off': []}"
+    },
+    "tiles_inside_viewport_no_clip": {
+      "pass": true,
+      "extra": "[]"
+    },
+    "footer_visible": {
+      "pass": true,
+      "extra": "{'top': 794, 'bottom': 838, 'left': 14, 'right': 376}"
+    },
+    "scrollY_stays_zero": {
+      "pass": true,
+      "extra": "0"
+    },
+    "no_console_errors": {
+      "pass": true,
+      "extra": "[]"
+    }
+  },
+  "layout-1280x900": {
+    "ten_tiles": {
+      "pass": true,
+      "extra": "['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community']"
+    },
+    "all_widget_keys": {
+      "pass": true,
+      "extra": "['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community']"
+    },
+    "no_page_scroll": {
+      "pass": true,
+      "extra": "{'vh': 900, 'htmlScroll': 900, 'bodyScroll': 900, 'appClient': 900, 'appScroll': 900, 'boardClient': 770, 'boardScroll': 770}"
+    },
+    "no_horizontal_overflow": {
+      "pass": true,
+      "extra": "{'diff': 0, 'off': []}"
+    },
+    "tiles_inside_viewport_no_clip": {
+      "pass": true,
+      "extra": "[]"
+    },
+    "footer_visible": {
+      "pass": true,
+      "extra": "{'top': 850, 'bottom': 894, 'left': 78, 'right': 1202}"
+    },
+    "scrollY_stays_zero": {
+      "pass": true,
+      "extra": "0"
+    },
+    "no_console_errors": {
+      "pass": true,
+      "extra": "[]"
+    }
+  },
+  "interactions-390": {
+    "manifest_link": {
+      "pass": true,
+      "extra": ""
+    },
+    "manifest_fields": {
+      "pass": true,
+      "extra": "쑥쑥이 · 올인원 육아 홈보드"
+    },
+    "apple_meta": {
+      "pass": true,
+      "extra": ""
+    },
+    "viewport_fit_cover": {
+      "pass": true,
+      "extra": ""
+    },
+    "apple_touch_icon": {
+      "pass": true,
+      "extra": ""
+    },
+    "pongpongi_templates": {
+      "pass": true,
+      "extra": "['https://dreamworkshop-web.vercel.app/order', 'https://dreamworkshop-web.vercel.app/order', 'https://dreamworkshop-web.vercel.app/order']"
+    },
+    "theme_modal_6": {
+      "pass": true,
+      "extra": "6"
+    },
+    "theme_apply_sage": {
+      "pass": true,
+      "extra": ""
+    },
+    "night_mode_on": {
+      "pass": true,
+      "extra": ""
+    },
+    "two_children_default": {
+      "pass": true,
+      "extra": "🌙\n하늘이\n🌿\n하랑이\n아이 추가"
+    },
+    "switch_child_toddler": {
+      "pass": true,
+      "extra": "toddler"
+    },
+    "stage_switch_solids": {
+      "pass": true,
+      "extra": ""
+    },
+    "split_focus_72_28": {
+      "pass": true,
+      "extra": "{'work': 72, 'guide': 28}"
+    },
+    "sound_fairy_real_link": {
+      "pass": true,
+      "extra": "https://dreamworkshop-web.vercel.app/order"
+    },
+    "all_10_tiles_open_panel": {
+      "pass": true,
+      "extra": "{'feed': '수유·수면 기록', 'diaper': '배변·기저귀 기록', 'hospital': '체온·해열제 기록', 'vaccine': '필수 국가예방접종', 'food': '오늘의 이유식', 'photo': '오늘의 무드 · 성장컷', 'shopping': '요즘 엄마 픽 · 트렌드 쇼핑', 'sns': 'SNS 스튜디오', 'sound': '사운드 & 동화', 'community': '엄마 커뮤니티'}"
+    },
+    "coach_ui_reply": {
+      "pass": true,
+      "extra": "AI 코치에게 직접 묻기 또는 육아 지식 검색\n전송\n💬 AI 질문·대화\n📚 육아 지식 검색\n빠른 질문\n눌러서 바로 물어보기\n밤중 수유 몇 번 해야 하나요?\n분유 양, 더 늘려도 되나요?\n수면 교육은 언제부터요?\n수유 텀과 하루 수유량이 궁금해요\n혼합수유 보충량은 어떻게 정하나요?\n하늘이 맞춤 대화\n대화 지우기\n엄마 14:"
+    },
+    "coach_api_smart": {
+      "pass": true,
+      "extra": "smart"
+    },
+    "no_console_errors": {
+      "pass": true,
+      "extra": "[]"
+    }
+  },
+  "family-flow": {
+    "family_modal_open": {
+      "pass": true,
+      "extra": ""
+    },
+    "family_created_code6": {
+      "pass": true,
+      "extra": "670719"
+    },
+    "family_modal_shows_code": {
+      "pass": true,
+      "extra": ""
+    },
+    "hero_badge_code": {
+      "pass": true,
+      "extra": "초대 코드 670719"
+    },
+    "vax_done_recorded": {
+      "pass": true,
+      "extra": "hepb2"
+    },
+    "photo_modal_open": {
+      "pass": true,
+      "extra": ""
+    },
+    "photo_uploaded_local": {
+      "pass": true,
+      "extra": ""
+    },
+    "community_post_visible": {
+      "pass": true,
+      "extra": ""
+    },
+    "community_comment_visible": {
+      "pass": true,
+      "extra": ""
+    },
+    "api_family_ok": {
+      "pass": true,
+      "extra": "memory"
+    },
+    "api_member_mom": {
+      "pass": true,
+      "extra": "[{'id': '112994e1-4182-4282-99ef-d11e2d89631e', 'family_id': 'cdc8c9ed-c978-48fb-8376-22628872eb77', 'role': '엄마', 'display_name': '예원', 'member_key': 'mk_3pqku5b9gf', 'created_at': '2026-12-21T05:39:15.992Z'}]"
+    },
+    "api_children_synced": {
+      "pass": true,
+      "extra": "[('하늘이', 'newborn'), ('하랑이', 'toddler')]"
+    },
+    "api_log_formula": {
+      "pass": true,
+      "extra": "[('feed', 'formula')]"
+    },
+    "api_vax_synced": {
+      "pass": true,
+      "extra": "[{'id': 'a3031295-d26d-4e2f-9dc1-40fbb51f27ae', 'child_client_id': 'main', 'dose_id': 'hepb2', 'vaccinated_date': '2026-12-21', 'updated_at': '2026-12-21T05:39:19.148Z'}]"
+    },
+    "api_photo_synced": {
+      "pass": true,
+      "extra": "[('QA 성장컷', True)]"
+    },
+    "api_post_synced": {
+      "pass": true,
+      "extra": "['QA 가족 동기화 테스트 글이에요 670719']"
+    },
+    "api_comment_synced": {
+      "pass": true,
+      "extra": "[{'id': '418d1ed5-423a-4034-8c12-a88431ac9108', 'post_id': 'd241eda6-55a8-4b10-8005-042b02ac28e8', 'author_name': '하늘이맘', 'author_init': '하', 'author_tone': 'sage', 'text': 'QA 댓글입니다', 'created_at': '2026-12-21T05:39:25.555Z'}]"
+    },
+    "api_like_synced": {
+      "pass": true,
+      "extra": "1"
+    }
+  },
+  "family-join-poll": {
+    "joined_shows_family": {
+      "pass": true,
+      "extra": "2명 연결됨 · 방금 동기화됨 · 데모 저장소 · 10초마다 자동 갱신 데모\n우리 가족 초대 코드\n670719\n하늘이네 가족 · 가족이 이 6자리 코드를 입력하면 합류해요\n초대 문구 복사\n코드만 복사\n\n하늘이네 가족에 합류했어요! 이제 같은 기록이 가족 모두에게 10초마다 자동으로 맞춰져요.\n\n예\n예원\n엄마 · 12월 21일 합류\n엄마\n아\n아빠나\n아빠 · "
+    },
+    "joined_member_count_2": {
+      "pass": true,
+      "extra": ""
+    },
+    "joined_children_from_family": {
+      "pass": true,
+      "extra": "🌙\n하늘이\n🌿\n하랑이\n아이 추가"
+    },
+    "poll_10s_receives_log": {
+      "pass": true,
+      "extra": "{'before': 1, 'after': 2}"
+    },
+    "join_hydrated_photo_vax": {
+      "pass": true,
+      "extra": "{'photo': 1, 'vax': 1}"
+    },
+    "B_modal_members_2": {
+      "pass": true,
+      "extra": "2"
+    },
+    "no_console_errors_B": {
+      "pass": true,
+      "extra": "[]"
+    }
+  }
+}

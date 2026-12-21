@@ -1,0 +1,108 @@
+/* 쑥쑥이 PWA 서비스 워커 — 아이폰 홈화면 설치 · 오프라인 앱 쉘 · 사운드/이미지 런타임 캐시 */
+const VERSION = "ssukssuki-v1";
+const SHELL_CACHE = `${VERSION}-shell`;
+const ASSET_CACHE = `${VERSION}-assets`;
+const AUDIO_CACHE = `${VERSION}-audio`;
+
+const SHELL_URLS = [
+  "/",
+  "/manifest.json",
+  "/board.js",
+  "/ssukssuki-cloud.js",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
+  "/assets/hero-nursery.jpg",
+  "/assets/trend-photo-2.jpg",
+  "/assets/fairy-preview.jpg",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) => Promise.allSettled(SHELL_URLS.map((url) => cache.add(url))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => !key.startsWith(VERSION))
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // API는 항상 네트워크 우선 (가족 실시간 동기화)
+  if (url.pathname.startsWith("/api/")) return;
+
+  // 페이지 내비게이션: 네트워크 우선, 오프라인일 때 앱 쉘
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then((cache) => cache.put("/", copy));
+          return res;
+        })
+        .catch(() => caches.match("/"))
+    );
+    return;
+  }
+
+  // 사운드 MP3: 캐시 우선 + 백그라운드 저장
+  if (url.pathname.startsWith("/audio/")) {
+    event.respondWith(
+      caches.match(req).then((hit) => {
+        if (hit) return hit;
+        return fetch(req).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(AUDIO_CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // 이미지 · 아이콘 · 정적 파일: 캐시 우선 + 백그라운드 갱신
+  if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.endsWith(".png") ||
+    url.pathname.endsWith(".jpg") ||
+    url.pathname.endsWith(".svg") ||
+    url.pathname.endsWith(".mp3")
+  ) {
+    event.respondWith(
+      caches.match(req).then((hit) => {
+        const network = fetch(req)
+          .then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(ASSET_CACHE).then((cache) => cache.put(req, copy));
+            }
+            return res;
+          })
+          .catch(() => hit);
+        return hit || network;
+      })
+    );
+  }
+});
