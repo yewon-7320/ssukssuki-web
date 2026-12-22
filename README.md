@@ -24,7 +24,7 @@ SUPABASE_SERVICE_ROLE_KEY=
 OPENAI_API_KEY=          # 선택 — 없으면 스마트 코치 엔진이 즉시 응답
 GEMINI_API_KEY=          # 선택 — OPENAI 대신 사용 가능
 NEXT_PUBLIC_SITE_URL=https://ssukssuki-web.vercel.app
-NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/order
+NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/preview
 ```
 
 ## 2. Supabase 실DB 연결
@@ -50,9 +50,18 @@ NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/order
 - 키가 없거나 호출이 실패하면 **스마트 코치 엔진**(26개 육아 백과 + 15개 오늘의 한 줄 + 월령·기록 맞춤 답변)이 즉시 응답합니다.
 - 응급 신호(생후 3개월 미만 38°C 이상, 호흡곤란, 경련, 축 처짐 등)는 항상 별도 경고로 함께 안내합니다.
 
-## 4. 1번 `꿈결공방`(퐁퐁이) 실연동
+## 4. 1번 `퐁퐁이`(꿈결공방) 0원 무료 캐릭터 체험 원터치 연동
 
-- 사운드&동화 탭의 **꿈결공방에서 만들기**, 엄마 커뮤니티의 **꿈결공방에서 보기**, 기념일(D+50/100/첫 돌) 카드의 **꿈결공방에서 미리 만들기** 버튼이 모두 `https://dreamworkshop-web.vercel.app/order`로 연결됩니다. (기본값은 `NEXT_PUBLIC_DREAMWORKSHOP_URL`로 바꿀 수 있습니다)
+쑥쑥이는 **누구나 무료로 쓰는 올인원 육아 보드(PWA)** 이고, 퐁퐁이(꿈결공방)는 **0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화** 퍼널로 연결됩니다.
+
+- **아이 이름·월령 자동 전달**: 현재 선택된 아이(첫째/둘째)의 이름과 월령(개월)이 `https://dreamworkshop-web.vercel.app/preview?name={아이이름}&age={개월}&from=ssukssuki` 로 자동으로 넘어갑니다.
+  - 신생아(생후 42일) → `age=1`, 이유식(생후 6개월) → `age=6`, 유아기(생후 13개월) → `age=13`
+- **0원 체험 기본 + 9,900원 미니 동화 선택**:
+  - 사운드&동화(story) 탭의 **퐁퐁이 카드**: `0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화` · `OO이 무료 캐릭터 포스터(0원) 바로 만들기` + `9,900원 미니 동화 바로 주문` (`/order?package=mini_movie`)
+  - 성장컷 탭 상단 카드 & **성장컷 업로드 모달**: `이 모습으로 퐁퐁이 동화 포스터 0원 체험해 볼까요?` 원터치 버튼
+  - 엄마 커뮤니티의 퐁퐁이 후기 카드, 기념일(D+50/100/첫 돌) 카드, 홈보드 하단 링크도 같은 퍼널로 연결됩니다.
+- **퐁퐁이 무료 체험 모달**: 카드의 `다른 아이로 체험하기`를 누르면 첫째/둘째 아이를 골라 이름·월령을 바꿔가며 0원 체험 또는 9,900원 미니 동화 주문으로 바로 이동할 수 있습니다.
+- 무료 PWA 기능(수유·배변·이유식·예방접종·성장컷·사운드·AI 코치·가족 공유)은 그대로이며, 퐁퐁이 링크는 모두 새 창으로 열립니다.
 
 ## 5. PWA · 아이폰 홈화면 설치
 
@@ -79,7 +88,7 @@ NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/order
 ```
 ssukssuki-web/
 ├─ public/
-│  ├─ board.js              # 미니앱 런타임 이식 + 클라우드/코치/퐁퐁이 연동 패치
+│  ├─ board.js              # 미니앱 런타임 이식 + 클라우드/코치/퐁퐁이 0원 체험 원터치 연동 패치
 │  ├─ ssukssuki-cloud.js    # 가족 공간·6자리 코드·10초 동기화·AI 코치 브리지
 │  ├─ manifest.json · sw.js · icons/ · audio/(49곡) · assets/(이미지)
 ├─ src/

@@ -1661,6 +1661,8 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   border-radius: 999px; background: var(--ink); color: var(--canvas); font-size: 11.5px; font-weight: 800;
   text-decoration: none; white-space: nowrap; text-align: center; line-height: 1.25;
 }
+.cm-link-cta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.cm-link-cta .cm-link-go { margin-top: 0; white-space: normal; text-align: left; line-height: 1.3; padding: 6px 12px; }
 .cm-actions { display: flex; align-items: center; gap: 4px; }
 .cm-act {
   display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 12px;
@@ -1981,6 +1983,89 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .ms-link-slot { display: flex; }
 .ms-go { margin-top: 6px; align-self: flex-start; background: var(--inv-fg); color: var(--inv-bg); border-color: var(--inv-fg); }
 .ms-go .ic { width: 15px; height: 15px; }
+
+/* ---------- 🔗 퐁퐁이 0원 무료 캐릭터 체험 원터치 연동 ---------- */
+.pong-cta-stack { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; align-items: stretch; }
+.pong-cta-stack .btn { width: 100%; white-space: normal; line-height: 1.25; padding: 6px 14px; text-align: center; }
+.btn-ghost-on-dark { background: transparent; color: var(--inv-fg); border-color: var(--inv-chip); }
+.pong-more {
+  align-self: center; min-height: 40px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.pong-more.is-dark { color: var(--inv-mut); }
+.pong-more:active { opacity: .7; }
+.sfx-fairy .pong-cta-stack { margin-top: 7px; }
+
+.pong-photo-card {
+  margin: 0 0 10px; padding: 12px 13px; border-radius: 20px;
+  border: 1px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column; gap: 9px;
+  box-shadow: var(--shadow-soft);
+}
+.pong-photo-head { display: flex; align-items: flex-start; gap: 8px; }
+.pong-photo-ic {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--peach-soft); color: var(--peach-ink);
+}
+.pong-photo-ic .ic { width: 16px; height: 16px; }
+.pong-photo-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pong-photo-txt b { font-size: 13px; font-weight: 800; letter-spacing: -.025em; line-height: 1.4; word-break: keep-all; }
+.pong-photo-txt small { font-size: 11px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
+.pong-photo-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pong-photo-go { flex: 1 1 100%; white-space: normal; line-height: 1.25; padding: 6px 14px; text-align: center; }
+
+.pm-pong {
+  margin-top: 12px; padding: 12px 13px; border-radius: 18px;
+  background: var(--peach-soft); color: var(--peach-ink);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.pm-pong-head { display: flex; align-items: flex-start; gap: 8px; }
+.pm-pong-ic { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; }
+.pm-pong-ic .ic { width: 18px; height: 18px; }
+.pm-pong-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pm-pong-txt b { font-size: 13px; font-weight: 800; letter-spacing: -.02em; line-height: 1.4; word-break: keep-all; }
+.pm-pong-txt small { font-size: 11px; font-weight: 600; line-height: 1.45; opacity: .9; }
+.pm-pong-cta { display: flex; flex-direction: column; gap: 4px; }
+.pm-pong-go { width: 100%; white-space: normal; line-height: 1.25; padding: 6px 14px; text-align: center; }
+.pm-pong .pong-more { color: var(--peach-ink); }
+
+.pong-card { max-width: 520px; }
+.pong-title-ic {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 6px;
+  border-radius: 10px; background: var(--peach-soft); color: var(--peach-ink); vertical-align: middle;
+}
+.pong-title-ic .ic { width: 17px; height: 17px; }
+.pong-hero { margin-top: 6px; border-radius: 20px; overflow: hidden; background: var(--inv-bg); }
+.pong-hero-media { position: relative; aspect-ratio: 16 / 8; overflow: hidden; }
+.pong-hero-media img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; display: block; }
+.pong-hero-badge {
+  position: absolute; left: 10px; top: 10px; padding: 5px 9px; border-radius: 999px;
+  background: rgba(24, 22, 21, .74); color: #F7F5F0; font-size: 10.5px; font-weight: 800;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.pong-hero-dur {
+  position: absolute; right: 10px; bottom: 10px; padding: 4px 8px; border-radius: 999px;
+  background: rgba(24, 22, 21, .78); color: #F7F5F0; font-size: 10.5px; font-weight: 800;
+}
+.pong-flow-line { margin: 10px 0 0; font-size: 14px; font-weight: 800; letter-spacing: -.025em; color: var(--ink); line-height: 1.4; word-break: keep-all; }
+.pong-desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-2); word-break: keep-all; }
+.pong-desc b { font-weight: 800; color: var(--ink); }
+.pong-kids { display: flex; gap: 6px; flex-wrap: wrap; }
+.pong-kid {
+  flex: 1 1 140px; min-height: 52px; padding: 7px 12px; border-radius: 16px;
+  border: 1.5px solid var(--line-2); background: var(--canvas); color: var(--ink);
+  display: flex; align-items: center; gap: 8px; text-align: left;
+}
+.pong-kid.is-on { border-color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ink); }
+.pong-kid-emoji { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--stone); font-size: 15px; }
+.pong-kid.is-on .pong-kid-emoji { background: var(--ink); }
+.pong-kid-txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.pong-kid-txt b { font-size: 13px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pong-kid-txt small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.pong-card .pong-cta-stack { margin-top: 14px; }
+.pong-card .pong-cta-stack .btn { min-height: 50px; font-size: 14px; }
+.pong-fine { text-align: center; line-height: 1.55; }
 
 /* ---------- Night hint in AI coach ---------- */
 .night-cta {

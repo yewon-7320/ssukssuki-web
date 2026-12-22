@@ -467,7 +467,7 @@
       both: [
         { q: '사진은 어디에 저장되나요?', a: '가족 공간에 연결하면 가족 모두와 함께 보고, 연결 전에는 이 기기에만 저장돼요. 상단 초대 코드로 가족을 연결해 보세요.' },
         { q: '자동 태그가 틀렸어요', a: '올린 사진 아래 태그 바꾸기 버튼을 누르면 웃는 얼굴·첫 뒤집기·수유 후 사이에서 바꿀 수 있어요.' },
-        { q: '동화 영상은 어떻게 만들어요?', a: '정리한 사진으로 1번 꿈결공방에서 5분 맞춤 동화를 만들 수 있어요. 사운드·동화 탭이나 기념일 카드의 꿈결공방 버튼으로 이어져요.' }
+        { q: '동화 영상은 어떻게 만들어요?', a: '정리한 성장컷으로 퐁퐁이의 0원 무료 캐릭터 포스터를 먼저 받아 볼 수 있어요. 사진 한 장으로 아이 얼굴 그대로 캐릭터를 만들고, 마음에 들면 9,900원부터 올모션 동화 영화로 완성해요. 성장컷 탭·사운드&동화 탭·기념일 카드의 퐁퐁이 버튼으로 이어져요.' }
       ]
     },
     sns: {
@@ -481,7 +481,7 @@
       both: [
         { q: '백색소음은 얼마나 크게 틀어두나요?', a: '소리 상자를 아기 얼굴에서 1m 이상 떨어뜨리고, 50dB 안팎(속삭임보다 조금 큰 정도)으로 맞춰 주세요. 잠든 뒤 20~30분이 지나면 서서히 줄이거나 꺼 주세요.' },
         { q: '자장가는 언제 꺼 주는 게 좋아요?', a: '수면 타이머를 15~30분으로 맞추고 아이가 깊이 잠들면 꺼 주세요. 밤새 틀어 두기보다 잠자리 루틴의 신호로 짧게 들려주는 게 좋아요.' },
-        { q: '동화는 몇 개월부터 들려줄 수 있나요?', a: '태어날 때부터 엄마 목소리 같은 다정한 목소리에 반응해요. 신생아 땐 짧게, 6개월이 지나면 그림책을 보며 함께 들려주세요. 1번 꿈결공방의 5분 맞춤 동화는 아이가 주인공이 돼서 더 좋아요.' }
+        { q: '동화는 몇 개월부터 들려줄 수 있나요?', a: '태어날 때부터 엄마 목소리 같은 다정한 목소리에 반응해요. 신생아 땐 짧게, 6개월이 지나면 그림책을 보며 함께 들려주세요. 퐁퐁이의 0원 무료 캐릭터 포스터와 9,900원~ 올모션 동화 영화는 아이가 주인공이 돼서 더 좋아요.' }
       ]
     },
     community: {
@@ -1490,10 +1490,10 @@
   const CM_SAMPLE = [
     {
       id: 'sp1', cat: 'review', author: '수아맘', init: '수', tone: 'peach', meta: '생후 6개월', minAgo: 8, likes: 34, link: 'fairy',
-      text: '드디어 1번 꿈결공방에서 우리 수아 맞춤 동화 영상 받았어요 🥹 사진 한 장 보냈는데 수아가 구름 요람에서 잠드는 5분 동화가 나왔어요. 밤마다 틀어주는데 3분 만에 스르르 잠들어서 진짜 반칙… 돌 선물로도 딱일 것 같아요',
+      text: '드디어 퐁퐁이에서 우리 수아 0원 캐릭터 포스터 받아 봤어요 🥹 사진 한 장 보냈는데 수아가 구름 요람에 누운 캐릭터로 나왔어요. 마음에 들어서 9,900원 미니 동화로 바로 넘어갔어요. 밤마다 틀어주는데 진짜 반칙… 돌 선물로도 딱일 것 같아요',
       comments: [
         { author: '하늘이맘', init: '하', tone: 'sage', text: '우와 이거 어떻게 만드는 거예요? 사진만 보내면 돼요?', minAgo: 6 },
-        { author: '수아맘', init: '수', tone: 'peach', text: '네! 꿈결공방에서 사진 한 장이랑 좋아하는 동물 고르면 5분 영상 만들어 줘요. 미리보기 3장면은 무료래요', minAgo: 5 },
+        { author: '수아맘', init: '수', tone: 'peach', text: '네! 퐁퐁이에서 사진 한 장이랑 좋아하는 동물 고르면 0원 캐릭터 포스터 먼저 만들어 줘요. 마음에 들면 9,900원부터 동화 영화로 완성돼요', minAgo: 5 },
         { author: '도윤맘', init: '도', tone: 'stone', text: '저도 할아버지 생신 선물로 해주려고요 ㅋㅋ', minAgo: 3 },
         { author: '지우맘', init: '지', tone: 'sage', text: '영상 퀄리티 진짜 영화 같던데… 저도 결국 질렀어요', minAgo: 2 }
       ]
@@ -1660,6 +1660,153 @@
   }
   function getStage() { return activeChild().stage; }
   function getName() { return activeChild().name; }
+
+  /* =========================================================
+     🔗 퐁퐁이(꿈결공방) 0원 무료 캐릭터 체험 원터치 연동
+     - 쑥쑥이에 등록된 아이 이름·월령을 /preview URL로 자동 전달
+     - 0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화
+     ========================================================= */
+  const PONG_BASE = 'https://dreamworkshop-web.vercel.app';
+  const PONG_FROM = 'ssukssuki';
+  const PONG_AGE_MONTHS = { newborn: 1, solids: 6, toddler: 13 };
+
+  function pongAgeMonths(stage) { return PONG_AGE_MONTHS[stage] || 1; }
+  function pongAgeText(stage) {
+    if (stage === 'solids') return '생후 6개월';
+    if (stage === 'toddler') return '생후 13개월';
+    return '생후 42일';
+  }
+  function pongChildName(child) {
+    return String((child && child.name) || getName()).trim() || '아이';
+  }
+  function pongPreviewUrl(child) {
+    const c = child || activeChild();
+    return PONG_BASE + '/preview?name=' + encodeURIComponent(pongChildName(c)) +
+      '&age=' + encodeURIComponent(String(pongAgeMonths(c.stage))) + '&from=' + PONG_FROM;
+  }
+  function pongOrderUrl() { return PONG_BASE + '/order?package=mini_movie'; }
+  function pongFlowLine() { return '0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화'; }
+  function pongPreviewCta(child) { return pongChildName(child) + ' 무료 캐릭터 포스터(0원) 바로 만들기'; }
+  function pongPreviewAnchor(child, cls, label, extra) {
+    const c = child || activeChild();
+    return '<a class="' + cls + '" data-pongpongi="preview" data-pong-child="' + esc(c.id) + '" href="' + esc(pongPreviewUrl(c)) + '" target="_blank" rel="noopener noreferrer"' + (extra || '') + '>' + label + '</a>';
+  }
+  function pongOrderAnchor(cls, label, extra) {
+    return '<a class="' + cls + '" data-pongpongi="order" href="' + esc(pongOrderUrl()) + '" target="_blank" rel="noopener noreferrer"' + (extra || '') + '>' + label + '</a>';
+  }
+  function applyPongLinks(root) {
+    const scope = root || document;
+    $$('.feedback-link', scope).forEach(function (a) {
+      a.setAttribute('href', pongPreviewUrl(activeChild()));
+      a.setAttribute('data-pongpongi', 'preview');
+      a.textContent = '퐁퐁이 0원 캐릭터 체험 →';
+    });
+    $$('[data-pongpongi]', scope).forEach(function (a) {
+      if (a.getAttribute('data-pong-fixed') === '1') return;
+      const kind = a.getAttribute('data-pongpongi');
+      const cid = a.getAttribute('data-pong-child');
+      let ch = null;
+      if (cid) ch = getChildren().find(function (x) { return x.id === cid; }) || null;
+      if (!ch && (kind === '1' || kind === 'preview')) ch = activeChild();
+      if (kind === 'order') a.setAttribute('href', pongOrderUrl());
+      else if (kind === '1' || kind === 'preview') a.setAttribute('href', pongPreviewUrl(ch || activeChild()));
+    });
+  }
+
+  /* ---------- 퐁퐁이 무료 체험 모달 (아이 선택 + 0원 체험 / 9,900원 주문) ---------- */
+  let pongChildId = null;
+  function ensurePongModal() {
+    let m = document.getElementById('pongModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.className = 'modal';
+    m.id = 'pongModal';
+    m.hidden = true;
+    m.innerHTML = '<div class="modal-card pong-card" role="dialog" aria-modal="true" aria-labelledby="pongModalTitle">' +
+        '<div class="modal-head">' +
+          '<h2 class="modal-title" id="pongModalTitle"><span class="pong-title-ic" aria-hidden="true"><svg class="ic"><use href="#i-sparkle"></use></svg></span>퐁퐁이 무료 캐릭터 체험</h2>' +
+          '<button type="button" class="modal-x" id="pongModalClose" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>' +
+        '</div>' +
+        '<div class="modal-body" id="pongModalBody"></div>' +
+      '</div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) {
+      if (e.target === m) { closePongModal(); return; }
+      const kid = e.target.closest('[data-pong-kid]');
+      if (kid) {
+        pongChildId = kid.getAttribute('data-pong-kid');
+        renderPongModal();
+        const f = m.querySelector('[data-pong-kid="' + pongChildId + '"]');
+        if (f) f.focus({ preventScroll: true });
+        return;
+      }
+      if (e.target.closest('#pongModalClose')) closePongModal();
+    });
+    m.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); closePongModal(); return; }
+      if (e.key !== 'Tab') return;
+      const focusables = $$('button, [href], input, select, textarea', m).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    return m;
+  }
+  function pongSelectedChild() {
+    const list = getChildren();
+    if (pongChildId) {
+      const found = list.find(function (c) { return c.id === pongChildId; });
+      if (found) return found;
+    }
+    return activeChild();
+  }
+  function renderPongModal() {
+    const m = ensurePongModal();
+    const body = m.querySelector('#pongModalBody');
+    if (!body) return;
+    const c = pongSelectedChild();
+    const kids = getChildren().map(function (k) {
+      const on = k.id === c.id;
+      return '<button type="button" class="pong-kid' + (on ? ' is-on' : '') + '" data-pong-kid="' + esc(k.id) + '" aria-pressed="' + on + '">' +
+          '<span class="pong-kid-emoji" aria-hidden="true">' + esc(k.emoji || '🌙') + '</span>' +
+          '<span class="pong-kid-txt"><b>' + esc(k.name) + '</b><small>' + esc(pongAgeText(k.stage)) + '</small></span>' +
+        '</button>';
+    }).join('');
+    body.innerHTML =
+      '<div class="pong-hero">' +
+        '<div class="pong-hero-media">' +
+          '<img src="/assets/fairy-preview.jpg" alt="퐁퐁이 0원 무료 캐릭터 체험 미리보기">' +
+          '<span class="pong-hero-badge">0원 무료 체험</span>' +
+          '<span class="pong-hero-dur">0원 → 9,900원~</span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="pong-flow-line">' + esc(pongFlowLine()) + '</p>' +
+      '<p class="pong-desc">쑥쑥이에 등록된 <b>' + esc(c.name) + ' · ' + esc(pongAgeText(c.stage)) + '</b> 정보가 그대로 넘어가요. 사진 한 장으로 우리 아이 얼굴 그대로 캐릭터 포스터를 <b>0원</b>에 먼저 받아 보세요.</p>' +
+      '<div class="cf-field"><span class="cf-label" id="pongKidLabel">어느 아이로 체험할까요?</span>' +
+        '<div class="pong-kids" role="group" aria-labelledby="pongKidLabel">' + kids + '</div>' +
+      '</div>' +
+      '<div class="pong-cta-stack">' +
+        '<a class="btn btn-primary btn-block pong-go" data-pong-fixed="1" data-pongpongi="preview" href="' + esc(pongPreviewUrl(c)) + '" target="_blank" rel="noopener noreferrer">' +
+          '<svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>' + esc(pongPreviewCta(c)) + '</a>' +
+        '<a class="btn btn-soft btn-block pong-order" data-pong-fixed="1" data-pongpongi="order" href="' + esc(pongOrderUrl()) + '" target="_blank" rel="noopener noreferrer">' +
+          '<svg class="ic" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>9,900원 미니 동화 바로 주문</a>' +
+      '</div>' +
+      '<p class="fine pong-fine">사진 한 장이면 충분해요 · 이름과 월령이 자동으로 채워져요 · 새 창에서 열려요.<br>쑥쑥이는 누구나 무료로 쓰는 올인원 육아 보드예요.</p>';
+  }
+  function openPongModal(childId) {
+    pongChildId = childId || null;
+    const m = ensurePongModal();
+    renderPongModal();
+    m.hidden = false;
+    const closeBtn = m.querySelector('#pongModalClose');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
+  function closePongModal() {
+    const m = document.getElementById('pongModal');
+    if (m) m.hidden = true;
+    pongChildId = null;
+  }
 
   /* key scoping: the default child “main” keeps the original legacy keys untouched */
   function childSuffix(id) {
@@ -2296,13 +2443,15 @@
   }
   function milestoneCardHtml(stage) {
     const ms = milestoneData(stage);
+    const fc = activeChild();
+    const fcName = pongChildName(fc);
     let lead = '';
     if (ms.today) {
-      lead = '오늘 <b>' + esc(ms.today.name) + '</b> · 지금 ' + (ms.today.day === 365 ? '첫 돌' : ms.today.name) + ' 기념 5분 동화 영화를 만들어 보세요';
+      lead = '오늘 <b>' + esc(ms.today.name) + '</b> · 지금 ' + (ms.today.day === 365 ? '첫 돌' : ms.today.name) + ' 기념 동화를 만들어 보세요';
     } else if (ms.upcoming) {
-      lead = '오늘 <b>D+' + ms.d + '</b> · 곧 <b>' + esc(ms.upcoming.name) + '</b> 기념 5분 동화 영화가 준비돼요';
+      lead = '오늘 <b>D+' + ms.d + '</b> · 곧 <b>' + esc(ms.upcoming.name) + '</b> 기념 동화가 준비돼요';
     } else {
-      lead = '오늘 <b>D+' + ms.d + '</b> · 첫 돌 기념 5분 동화 영화, 지금도 만들 수 있어요';
+      lead = '오늘 <b>D+' + ms.d + '</b> · 첫 돌 기념 동화, 지금도 만들 수 있어요';
     }
     const chips = ms.list.map(function (m) {
       let st;
@@ -2312,11 +2461,15 @@
       return '<span class="ms-chip' + (m.status === 'today' ? ' is-today' : (m === ms.upcoming ? ' is-next' : '')) + '">' + esc(m.chip) + ' · ' + esc(st) + '</span>';
     }).join('');
     return '<div class="ms-card" id="milestoneCard" role="group" aria-label="기념일 동화 트리거">' +
-        '<div class="ms-head"><span class="ms-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>기념일 동화 트리거</span><span class="ms-dday">오늘 D+' + ms.d + '</span></div>' +
+        '<div class="ms-head"><span class="ms-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>기념일 동화 · 퐁퐁이</span><span class="ms-dday">오늘 D+' + ms.d + '</span></div>' +
         '<p class="ms-lead">' + lead + '</p>' +
         '<div class="ms-chips">' + chips + '</div>' +
-        '<p class="ms-desc">' + esc(getName()) + '가 주인공인 5분 맞춤 동화로 기념일을 남겨요 · 사진 한 장이면 충분해요.</p>' +
-        '<span class="ms-link-slot"></span>' +
+        '<p class="ms-desc">' + esc(pongFlowLine()) + '<br>' + esc(fcName) + ' · ' + esc(pongAgeText(fc.stage)) + ' 지금 모습으로 사진 한 장이면 충분해요.</p>' +
+        '<div class="ms-cta pong-cta-stack">' +
+          pongPreviewAnchor(fc, 'btn btn-primary btn-sm ms-go', '<svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>' + esc(pongPreviewCta(fc))) +
+          pongOrderAnchor('btn btn-ghost-on-dark btn-sm ms-order', '9,900원 미니 동화 바로 주문') +
+          '<button type="button" class="pong-more is-dark" data-pong-open="1">다른 아이로 체험하기</button>' +
+        '</div>' +
       '</div>';
   }
   function openHeroMilestone() {
@@ -2837,6 +2990,7 @@
         gaugeHtml +
       '</button>';
     }).join('');
+    applyPongLinks(document);
   }
 
   /* =========================================================
@@ -3863,6 +4017,7 @@
     return '<h3 class="sect-title">MZ 육아 픽 무드 <span>하트 탭 = 1초 북마크</span></h3>' +
       lookbookHtml(stage, pickIds) +
       '<div class="photo-head"><b>오늘의 성장컷</b><span>오늘 ' + photos.length + '컷 · AI 자동 정리</span></div>' +
+      pongPhotoCardHtml(stage) +
       '<div class="filter-row" role="group" aria-label="사진 태그 필터">' + filters + '</div>' +
       (uploadError ? '<p class="upload-error" role="alert">' + esc(uploadError) + '</p>' : '') +
       '<label class="btn btn-soft btn-block upload-btn" for="photoInput">' +
@@ -3870,6 +4025,23 @@
       '</label>' +
       '<input type="file" id="photoInput" class="sr-only" accept="image/*">' +
       '<div class="photo-grid">' + grid + '</div>';
+  }
+
+  function pongPhotoCardHtml(stage) {
+    const photos = allPhotos();
+    if (!photos.length) return '';
+    const fc = activeChild();
+    return '<div class="pong-photo-card" id="pongPhotoCard">' +
+        '<div class="pong-photo-head">' +
+          '<span class="pong-photo-ic" aria-hidden="true"><svg class="ic"><use href="#i-sparkle"></use></svg></span>' +
+          '<span class="pong-photo-txt"><b>이 모습으로 퐁퐁이 동화 포스터 0원 체험해 볼까요?</b>' +
+            '<small>' + esc(pongChildName(fc)) + ' · ' + esc(pongAgeText(fc.stage)) + ' · 사진 한 장이면 캐릭터 포스터를 0원에 먼저 받아 볼 수 있어요</small></span>' +
+        '</div>' +
+        '<div class="pong-photo-cta">' +
+          pongPreviewAnchor(fc, 'btn btn-primary btn-sm pong-photo-go', esc(pongPreviewCta(fc))) +
+          '<button type="button" class="pong-more" data-pong-open="1">다른 아이로</button>' +
+        '</div>' +
+      '</div>';
   }
 
   function buildPhotoGuide(stage, day, now) {
@@ -4291,16 +4463,22 @@
 
     let fairyHtml = '';
     if (tab === 'story' && !filter) {
-      fairyHtml = '<div class="sfx-fairy">' +
+      const fc = activeChild();
+      const fcName = pongChildName(fc);
+      fairyHtml = '<div class="sfx-fairy" id="pongFairyCard">' +
           '<div class="sfx-fairy-media">' +
-            '<img src="/assets/fairy-preview.jpg" alt="꿈결공방 맞춤형 5분 동화 미리보기">' +
-            '<span class="sfx-fairy-badge">1번 꿈결공방 · 연동</span>' +
-            '<span class="sfx-fairy-dur">5:00 미리보기</span>' +
+            '<img src="/assets/fairy-preview.jpg" alt="퐁퐁이 0원 무료 캐릭터 체험 미리보기">' +
+            '<span class="sfx-fairy-badge">퐁퐁이 · 0원 무료 체험</span>' +
+            '<span class="sfx-fairy-dur">9,900원~ 올모션</span>' +
           '</div>' +
           '<div class="sfx-fairy-body">' +
-            '<b>우리 아이가 주인공인 5분 맞춤 동화 영상</b>' +
-            '<p>사진 한 장으로 아이 얼굴 그대로 주인공 캐릭터를 만들어 5분 동화 영상을 완성해요. 잠자리 동화를 듣고 나서 ' + esc(getName()) + '만의 이야기도 꿈결공방에서 만들어 보세요.</p>' +
-            '<span class="sfx-fairy-tpl"></span>' +
+            '<b>' + esc(pongFlowLine()) + '</b>' +
+            '<p>사진 한 장으로 ' + esc(fcName) + ' 얼굴 그대로 캐릭터 포스터를 0원에 먼저 받아 보고, 마음에 들면 9,900원부터 1분 30초 올모션 동화 영화로 완성해요. 잠자리 동화를 듣고 나서 ' + esc(fcName) + '만의 이야기도 만들어 보세요.</p>' +
+            '<div class="pong-cta-stack">' +
+              pongPreviewAnchor(fc, 'btn btn-primary btn-sm btn-block sfx-fairy-btn', '<svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>' + esc(pongPreviewCta(fc))) +
+              pongOrderAnchor('btn btn-ghost-on-dark btn-sm btn-block sfx-fairy-order', '9,900원 미니 동화 바로 주문') +
+              '<button type="button" class="pong-more is-dark" data-pong-open="1">다른 아이(첫째·둘째)로 체험하기</button>' +
+            '</div>' +
           '</div>' +
         '</div>';
     }
@@ -4345,7 +4523,7 @@
     } else if (tab === 'song') {
       fine = '전래 동요 멜로디를 오르골·토이피아노로 편곡한 오리지널 연주예요 · Baby Shark 같은 최신 인기곡은 저작권 보호로 넣지 않았어요.';
     } else if (tab === 'story') {
-      fine = '구연가 목소리로 낭독한 오리지널 창작 동화예요 · 1번 꿈결공방의 5분 맞춤형 동화 영상으로 이어져요.';
+      fine = '구연가 목소리로 낭독한 오리지널 창작 동화예요 · 퐁퐁이의 0원 무료 캐릭터 체험과 9,900원~ 올모션 동화 영화로 이어져요.';
     } else if (tab === 'kids') {
       fine = '친숙한 동요 멜로디를 오르골·토이피아노로 편곡해 이 페이지에서 바로 합성·재생한 오리지널 연주예요.';
     } else if (tab === 'classical') {
@@ -4387,9 +4565,14 @@
     const avTone = p.tone === 'peach' ? ' c-peach' : (p.tone === 'stone' ? ' c-stone' : '');
     let linkHtml = '';
     if (p.link === 'fairy') {
+      const fc = activeChild();
       linkHtml = '<div class="cm-link">' +
-          '<img src="/assets/fairy-preview.jpg" alt="">' +
-          '<span class="cm-link-txt"><span>1번 꿈결공방</span><b>우리 아이 5분 맞춤 동화 영상</b><small>사진 한 장으로 아이가 주인공인 5분 동화 · 미리보기 무료</small><span class="cm-link-tpl"></span></span>' +
+          '<img src="/assets/fairy-preview.jpg" alt="퐁퐁이 무료 캐릭터 체험 미리보기">' +
+          '<span class="cm-link-txt"><span>퐁퐁이 · 0원 무료 캐릭터 체험</span><b>' + esc(pongFlowLine()) + '</b><small>' + esc(pongChildName(fc)) + ' 얼굴 그대로 캐릭터 포스터를 0원에 먼저 · 미니 동화는 9,900원부터</small>' +
+            '<span class="cm-link-cta">' +
+              pongPreviewAnchor(fc, 'cm-link-go', esc(pongPreviewCta(fc))) +
+            '</span>' +
+          '</span>' +
         '</div>';
     }
     let thread = '';
@@ -4862,22 +5045,8 @@
       }
     }
     if (w === 'sound') {
-      const tpl = document.getElementById('fairyLinkTpl');
-      if (tpl) {
-        $$('.sfx-fairy-tpl', a).forEach(function (slot) {
-          if (slot.parentNode) slot.parentNode.replaceChild(document.importNode(tpl.content, true), slot);
-        });
-      }
       const vol = $('#sfxVol');
       if (vol) vol.value = String(Math.round(sfxVolume() * 100));
-    }
-    if (w === 'community') {
-      const tpl = document.getElementById('fairyPostTpl');
-      if (tpl) {
-        $$('.cm-link-tpl', a).forEach(function (slot) {
-          if (slot.parentNode) slot.parentNode.replaceChild(document.importNode(tpl.content, true), slot);
-        });
-      }
     }
     if (w === 'vaccine') {
       const tpl = document.getElementById('nipLinkTpl');
@@ -4887,17 +5056,10 @@
         });
       }
     }
-    if (w === 'feed' || w === 'food') {
-      const tpl = document.getElementById('milestoneLinkTpl');
-      if (tpl) {
-        $$('.ms-link-slot', g).forEach(function (slot) {
-          if (slot.parentNode) slot.parentNode.replaceChild(document.importNode(tpl.content, true), slot);
-        });
-      }
-    }
     a.scrollTop = sa;
     const newSc = coachScrollEl();
     if (newSc) newSc.scrollTop = sg; else g.scrollTop = sg;
+    applyPongLinks(document);
     if (w === 'sns') scrollSnsTplActive();
   }
 
@@ -5301,7 +5463,20 @@
     const tags = TAG_ORDER.map(function (tg) {
       return '<button type="button" class="filter-chip pm-tag" data-act="photo-draft-tag" data-tag="' + tg + '" aria-pressed="' + (d.tag === tg) + '">#' + esc(TAGS[tg]) + '</button>';
     }).join('');
+    const fc = activeChild();
+    const pongSuggest = '<div class="pm-pong">' +
+        '<div class="pm-pong-head">' +
+          '<span class="pm-pong-ic" aria-hidden="true"><svg class="ic"><use href="#i-sparkle"></use></svg></span>' +
+          '<span class="pm-pong-txt"><b>이 모습으로 퐁퐁이 동화 포스터 0원 체험해 볼까요?</b>' +
+            '<small>' + esc(pongChildName(fc)) + ' · ' + esc(pongAgeText(fc.stage)) + ' 이름·월령이 자동으로 넘어가요</small></span>' +
+        '</div>' +
+        '<div class="pm-pong-cta">' +
+          pongPreviewAnchor(fc, 'btn btn-soft btn-sm pm-pong-go', esc(pongPreviewCta(fc))) +
+          '<button type="button" class="pong-more" data-pong-open="1">다른 아이로</button>' +
+        '</div>' +
+      '</div>';
     return '<div class="pm-preview"><img src="' + d.data + '" alt="올릴 사진 미리보기"></div>' +
+      pongSuggest +
       photoModalShareHtml() +
       '<div class="cf-field">' +
         '<span class="cf-label" id="pmTagLabel">태그</span>' +
@@ -5661,6 +5836,8 @@
     $('#photoModalClose').addEventListener('click', function () { closePhotoModal(); });
     $('#photoModal').addEventListener('click', function (e) {
       if (e.target === $('#photoModal')) { closePhotoModal(); return; }
+      const pongOpen = e.target.closest('[data-pong-open]');
+      if (pongOpen) { e.preventDefault(); openPongModal(); return; }
       const el = e.target.closest('[data-act]');
       if (!el) return;
       const act = el.dataset.act;
@@ -5703,6 +5880,8 @@
 
     /* ---- Homeboard ---- */
     $('#board').addEventListener('click', function (e) {
+      const pongOpen = e.target.closest('[data-pong-open]');
+      if (pongOpen) { e.preventDefault(); e.stopPropagation(); openPongModal(); return; }
       const cpBtn = e.target.closest('[data-coparent-open]');
       if (cpBtn) { e.preventDefault(); e.stopPropagation(); openCoparentModal(); return; }
       const msBtn = e.target.closest('[data-hero-milestone]');
@@ -5839,6 +6018,8 @@
 
     /* ---- Panel action delegation ---- */
     $('#panel').addEventListener('click', function (e) {
+      const pongOpen = e.target.closest('[data-pong-open]');
+      if (pongOpen) { e.preventDefault(); openPongModal(); return; }
       const el = e.target.closest('[data-act]');
       if (!el) return;
       const act = el.dataset.act;
@@ -6269,6 +6450,8 @@
     /* ---- Keyboard ---- */
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        const pgm = document.getElementById('pongModal');
+        if (pgm && !pgm.hidden) { closePongModal(); return; }
         const thm = $('#themeModal');
         if (thm && !thm.hidden) { closeThemeModal(); return; }
         const pm = $('#photoModal');
