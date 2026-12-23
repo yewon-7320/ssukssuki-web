@@ -3514,7 +3514,8 @@
         visual = ringHtml(c.ring);
       }
       const badgeIcon = TILE_BADGE_ICONS[key] || c.icon || 'i-daisy';
-      const badgeHtml = '<span class="w-badge" aria-hidden="true"><svg class="ci-ic w-badge-ic" aria-hidden="true"><use href="#' + badgeIcon + '"></use></svg></span>';
+      const badgeCls = badgeIcon.indexOf('ci-') === 0 ? 'ci-ic w-badge-ic' : 'ic w-badge-ic';
+      const badgeHtml = '<span class="w-badge" aria-hidden="true"><svg class="' + badgeCls + '" aria-hidden="true"><use href="#' + badgeIcon + '"></use></svg></span>';
       const subHtml = (c.sub && c.sub.length)
         ? '<span class="w-sub vax-sub" aria-hidden="true">' +
             '<span class="vax-sub-long">' + c.sub.map(function (line, i) {
@@ -6667,7 +6668,7 @@
       const on = key === 'checkup' ? (w === 'vaccine' && vaxFolder === 'checkup')
         : (key === 'vaccine' ? (w === 'vaccine' && vaxFolder === 'vax') : key === w);
       return '<button type="button" class="sw-pill tone-' + m.tone + (on ? ' is-active' : '') + '" data-switch="' + key + '" aria-pressed="' + on + '">' +
-        '<svg class="ci-ic sw-pill-ic" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
+        '<svg class="' + (m.icon.indexOf('ci-') === 0 ? 'ci-ic sw-pill-ic' : 'ic sw-pill-ic') + '" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
     }).join('');
 
     const a = $('#paneAction'), g = $('#paneGuideBody');

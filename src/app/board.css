@@ -3687,3 +3687,110 @@ html, body { overscroll-behavior: none; }
   .moment-txt b { font-size: 17px; }
   .moment-txt p { font-size: 14px; }
 }
+
+/* =========================================================================
+   🍼 v9 · 아이콘 v2 — 트렌디 파스텔 팔레트 · 큰 아이콘 배지 · 우유빛 타일
+   ========================================================================= */
+
+/* 타일별 새 파스텔 팔레트 (배지 그라데이션 · 은은한 틴트 8~14%) */
+.widget.objet[data-widget="feed"]      { --tone-hi: #FFF1DC; --tone: #FFB69E; --tone-deep: #FF9A7C; --tone-ink: #8A4B38; --tone-glow: rgba(255, 182, 158, .16); --tile-tint: rgba(255, 182, 158, .10); }
+.widget.objet[data-widget="vaccine"]   { --tone-hi: #FFE1E3; --tone: #FFB0B5; --tone-deep: #FF9AA2; --tone-ink: #7E3B40; --tone-glow: rgba(255, 154, 162, .14); --tile-tint: rgba(255, 154, 162, .09); }
+.widget.objet[data-widget="checkup"]   { --tone-hi: #E6FAF0; --tone: #C7F0DB; --tone-deep: #9BF6FF; --tone-ink: #2F6B5C; --tone-glow: rgba(155, 246, 255, .18); --tile-tint: rgba(199, 240, 219, .14); }
+.widget.objet[data-widget="diaper"]    { --tone-hi: #E6F4FF; --tone: #CDE8FF; --tone-deep: #CDB4DB; --tone-ink: #48608A; --tone-glow: rgba(205, 180, 219, .18); --tile-tint: rgba(205, 232, 255, .13); }
+.widget.objet[data-widget="hospital"]  { --tone-hi: #FFE9EA; --tone: #FFD6E0; --tone-deep: #FFADAD; --tone-ink: #8A4A4A; --tone-glow: rgba(255, 173, 173, .15); --tile-tint: rgba(255, 173, 173, .10); }
+.widget.objet[data-widget="food"]      { --tone-hi: #F1E6F9; --tone: #E2CFEA; --tone-deep: #FFE599; --tone-ink: #5E477A; --tone-glow: rgba(226, 207, 234, .20); --tile-tint: rgba(226, 207, 234, .14); }
+.widget.objet[data-widget="photo"]     { --tone-hi: #FFE7EC; --tone: #FFCAD4; --tone-deep: #F4ACB7; --tone-ink: #8A4A5A; --tone-glow: rgba(244, 172, 183, .15); --tile-tint: rgba(255, 202, 212, .12); }
+.widget.objet[data-widget="sound"]     { --tone-hi: #EFE3FF; --tone: #E0C3FC; --tone-deep: #BDE0FE; --tone-ink: #5A4680; --tone-glow: rgba(189, 224, 254, .20); --tile-tint: rgba(224, 195, 252, .13); }
+.widget.objet[data-widget="sns"]       { --tone-hi: #FFF6EC; --tone: #FFE3C4; --tone-deep: #F7C79A; --tone-ink: #7A5430; --tone-glow: rgba(255, 214, 170, .16); --tile-tint: rgba(255, 214, 170, .10); }
+.widget.objet[data-widget="shopping"]  { --tone-hi: #FFF6EC; --tone: #FFE8C2; --tone-deep: #F7CF8E; --tone-ink: #7A5430; --tone-glow: rgba(255, 225, 160, .16); --tile-tint: rgba(255, 225, 160, .10); }
+.widget.objet[data-widget="community"] { --tone-hi: #F0FCF5; --tone: #D5F5E3; --tone-deep: #A8E6C1; --tone-ink: #2F6B52; --tone-glow: rgba(190, 238, 210, .18); --tile-tint: rgba(190, 238, 210, .12); }
+
+/* 홈 타일 배경 — 탁한 3색 그라데이션 → 깨끗한 우유빛(#FFFFFF~#FCF9F5) + 맑은 파스텔 틴트 */
+.widget.objet:not(.is-hero):not(.mat-obsidian) {
+  --mat-fg: #3B2F2B;
+  --mat-mut: #7A6762;
+  border-color: rgba(255, 255, 255, .92);
+  background:
+    radial-gradient(92% 82% at 88% -8%, var(--tone-glow) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(158deg, var(--tile-tint) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, #FFFFFF 0%, #FCF9F5 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    inset 0 -14px 22px -22px rgba(92, 75, 71, .10),
+    0 12px 26px -20px rgba(92, 75, 71, .30),
+    0 3px 8px -5px rgba(92, 75, 71, .10);
+}
+@media (hover: hover) {
+  .widget.objet:not(.is-hero):not(.mat-obsidian):hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .98),
+      inset 0 -14px 22px -22px rgba(92, 75, 71, .12),
+      0 18px 34px -22px rgba(92, 75, 71, .36),
+      0 5px 12px -6px rgba(92, 75, 71, .12);
+  }
+}
+/* 새벽 수유 나이트 모드 — 기존 어두운 타일 배경 유지 */
+:root[data-night="on"] .widget.objet:not(.is-hero):not(.mat-obsidian) {
+  border-color: var(--tile-glass);
+  box-shadow:
+    inset 0 1px 0 rgba(243, 217, 181, .08),
+    inset 0 -16px 22px -22px var(--mat-shade),
+    0 12px 26px -20px rgba(0, 0, 0, .6),
+    0 3px 8px -5px rgba(0, 0, 0, .35);
+  background:
+    radial-gradient(95% 85% at 88% -6%, var(--tone-glow) 0%, rgba(255, 255, 255, 0) 56%),
+    radial-gradient(130% 110% at 14% 0%, var(--mat-hi) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(160deg, var(--tile-tint) 0%, rgba(255, 255, 255, 0) 52%),
+    var(--mat-bg);
+}
+
+/* 원형 파스텔 배지 — 크게(50px) · 얇은 테두리·패딩 없이 아이콘이 88% 채움 */
+.w-badge {
+  top: 7px; right: 7px; width: 50px; height: 50px;
+  border: 1px solid rgba(255, 255, 255, .9);
+  background:
+    radial-gradient(120% 120% at 30% 22%, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(150deg, var(--tone-hi, #fff) 0%, var(--tone, #eee) 100%);
+  box-shadow:
+    inset 0 -3px 6px rgba(92, 75, 71, .09),
+    inset 0 1px 2px rgba(255, 255, 255, .98),
+    0 7px 12px -8px var(--tone-glow, rgba(92, 75, 71, .35)),
+    0 2px 4px rgba(92, 75, 71, .07);
+}
+.w-badge .w-badge-ic { width: 44px; height: 44px; }
+.w-badge .ic.w-badge-ic { stroke-width: 1.15; }
+.widget.objet:not(.is-hero) .w-top { padding-right: 52px; }
+
+/* 히어로 링 — 내부를 꽉 채우는 큰 아이콘 + 밀크 화이트 플레이트 */
+.widget.objet.is-hero .w-ring { width: 82px; height: 82px; right: 13px; }
+.widget.objet.is-hero .w-ring::before {
+  inset: 9px;
+  background: radial-gradient(circle at 34% 28%, #FFFFFF 0%, #FFF8EE 58%, #FFE8CF 100%);
+  box-shadow: inset 0 -3px 7px rgba(122, 82, 52, .16), 0 4px 10px rgba(0, 0, 0, .28);
+}
+.widget.objet.is-hero .w-ring-ic { width: 58px; height: 58px; opacity: 1; }
+
+/* 패널 상단 탭 — 큰 컬러 아이콘(27px) */
+.sw-pill { gap: 7px; padding: 0 15px 0 10px; }
+.sw-pill .sw-pill-ic { width: 27px; height: 27px; }
+.sw-pill .ic.sw-pill-ic { stroke-width: 1.4; }
+
+/* 짧은 화면 (360×660 · 375×667) */
+@media (max-height: 760px) and (max-width: 899px) {
+  .w-badge { top: 4px; right: 4px; width: 44px; height: 44px; }
+  .w-badge .w-badge-ic { width: 39px; height: 39px; }
+  .widget.objet:not(.is-hero) .w-top { padding-right: 46px; }
+  .widget.objet.is-hero .w-ring { width: 72px; height: 72px; right: 10px; }
+  .widget.objet.is-hero .w-ring-ic { width: 51px; height: 51px; }
+  .sw-pill .sw-pill-ic { width: 26px; height: 26px; }
+}
+
+/* 데스크톱 (≥900px) */
+@media (min-width: 900px) {
+  .w-badge { top: 10px; right: 10px; width: 54px; height: 54px; }
+  .w-badge .w-badge-ic { width: 48px; height: 48px; }
+  .widget.objet:not(.is-hero) .w-top { padding-right: 64px; }
+  .widget.objet.is-hero .w-ring { width: 132px; height: 132px; right: 28px; }
+  .widget.objet.is-hero .w-ring-ic { width: 96px; height: 96px; }
+  .sw-pill .sw-pill-ic { width: 29px; height: 29px; }
+}
