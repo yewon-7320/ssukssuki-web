@@ -1703,6 +1703,7 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   font-size: 13px; font-weight: 700; letter-spacing: -.02em;
   box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .6);
   animation: toast-in .2s ease-out;
+  pointer-events: none;
 }
 .toast[hidden] { display: none; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -2887,6 +2888,97 @@ html, body { overscroll-behavior: none; }
 .tile-move:active:not(:disabled) { background: var(--stone); }
 .tile-move:disabled { opacity: .22; cursor: default; }
 .tile-row.is-pinned .tile-move { opacity: .18; }
+
+/* ── ✋ 홈 보드 길게 눌러 순서 편집 모드 (롱프레스 · 드래그&드롭 · 두 타일 탭 교환) ── */
+#board .widget { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.board-foot[hidden] { display: none; }
+.board.flow.is-reordering { -webkit-user-select: none; user-select: none; }
+.board.flow.is-reordering .widget {
+  touch-action: none;
+  cursor: grab;
+  outline: 2px dashed var(--sage);
+  outline-offset: -3px;
+  animation: reorder-wiggle 1.9s ease-in-out infinite;
+  -webkit-user-drag: none;
+}
+.board.flow.is-reordering .widget:nth-child(2n) { animation-delay: -.55s; }
+.board.flow.is-reordering .widget:nth-child(3n) { animation-delay: -1.05s; }
+.board.flow.is-reordering .widget.is-hero {
+  animation: none;
+  outline-style: dotted;
+  outline-color: var(--line-2);
+  cursor: default;
+}
+.board.flow.is-reordering .widget:active { transform: none; }
+@media (hover: hover) {
+  .board.flow.is-reordering .widget:hover { transform: none; }
+}
+.board.flow.is-reordering .widget.is-reorder-poked { animation: reorder-poke .32s ease; }
+.board.flow.is-reordering .widget.is-reorder-selected {
+  animation: none;
+  outline: 3px solid var(--sage);
+  outline-offset: -3px;
+  z-index: 4;
+  box-shadow:
+    inset 0 0 0 1px var(--mat-edge),
+    inset 0 1px 0 var(--mat-hi),
+    0 0 0 4px var(--sage-soft),
+    0 22px 36px -20px rgba(40, 30, 20, .45);
+}
+.board.flow.is-reordering .widget.is-reorder-target {
+  animation: none;
+  outline: 3px solid var(--sage);
+  outline-offset: -3px;
+  box-shadow: 0 0 0 4px var(--sage-soft), 0 18px 32px -18px rgba(40, 30, 20, .4);
+}
+.board.flow.is-reordering .widget.is-reorder-dragging {
+  animation: none;
+  outline: none;
+  opacity: .3;
+  transform: scale(.98);
+}
+.widget.reorder-ghost {
+  animation: none !important;
+  outline: 3px solid var(--sage) !important;
+  outline-offset: -3px !important;
+  opacity: .96 !important;
+  pointer-events: none !important;
+  transition: none !important;
+  box-shadow: 0 26px 44px -18px rgba(20, 15, 10, .55), inset 0 0 0 1px var(--mat-edge) !important;
+  transform-origin: center center;
+  will-change: transform;
+}
+@keyframes reorder-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-.28deg); }
+  75% { transform: rotate(.28deg); }
+}
+@keyframes reorder-poke {
+  0% { transform: scale(1); }
+  45% { transform: scale(.985); }
+  100% { transform: scale(1); }
+}
+/* 길게 눌러 편집 모드 하단 안내/완료 바 (숨긴 푸터와 같은 높이로 자리를 대신해 보드 크기는 그대로) */
+.reorder-bar {
+  flex: 0 0 auto; min-height: 44px; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 2px;
+}
+.reorder-bar[hidden] { display: none; }
+.reorder-hint {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: clamp(10px, 2.75vw, 11.5px); font-weight: 800; letter-spacing: -.03em; color: var(--ink-2);
+}
+.reorder-done {
+  flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0;
+  background: var(--ink); color: var(--canvas); font-family: var(--font-sans);
+  font-size: 12px; font-weight: 800; letter-spacing: -.02em; cursor: pointer; touch-action: manipulation;
+}
+.reorder-done:active { transform: scale(.96); }
+@media (min-width: 900px) {
+  .reorder-hint { font-size: 12px; }
+  .reorder-done { min-height: 42px; padding: 0 18px; font-size: 13px; }
+}
 
 /* 성장컷 앨범 — 바로 찍기 · 꾸미기 · 필터 */
 .photo-pick-row { display: flex; gap: 8px; margin-bottom: 10px; }

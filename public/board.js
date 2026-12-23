@@ -169,12 +169,16 @@
     checkup: { name: '영유아·치아검진', tone: 'sage', icon: 'ci-checkup', title: '영유아 건강검진 · 구강검진' }
   };
 
-  /* Widget priority by baby stage — 8 핵심 육아 타일 */
+  /* Widget priority by baby stage — 8 핵심 육아 타일
+     기본 순서 = 실제 하루 사용 빈도순: 수유·수면(히어로) > 기저귀 > 병원·체온 > 성장컷 > 사운드 & 동화 > 이유식 > 필수예방접종 > 영유아·치아검진.
+     이유식·유아기 단계는 해당 월령 히어로(food)가 맨 위로 오고, 나머지는 같은 빈도순을 따른다. */
   const ORDER = {
-    newborn: ['feed', 'vaccine', 'checkup', 'diaper', 'hospital', 'food', 'photo', 'sound'],
-    solids: ['food', 'vaccine', 'checkup', 'feed', 'diaper', 'hospital', 'photo', 'sound'],
-    toddler: ['food', 'vaccine', 'checkup', 'feed', 'diaper', 'hospital', 'photo', 'sound']
+    newborn: ['feed', 'diaper', 'hospital', 'photo', 'sound', 'food', 'vaccine', 'checkup'],
+    solids: ['food', 'feed', 'diaper', 'hospital', 'photo', 'sound', 'vaccine', 'checkup'],
+    toddler: ['food', 'feed', 'diaper', 'hospital', 'photo', 'sound', 'vaccine', 'checkup']
   };
+  /* 옛 기본 순서(빈도순 개편 전) — localStorage에 이 값 그대로 저장된 기존 사용자는 새 기본 순서로 자동 이전 */
+  const LEGACY_DEFAULT_MOVABLE = ['vaccine', 'checkup', 'diaper', 'hospital', 'food', 'photo', 'sound'];
 
   const FOODS = [
     { id: 'rice', name: '쌀미음', short: '쌀미음', time: '10:30', note: '10배죽 30ml' },
@@ -3168,7 +3172,7 @@
         '</div>' +
       '</div>';
     }).join('');
-    body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 고르고 <b>▲ ▼</b>로 순서를 바꿔요 · 수유·수면은 히어로 카드로 맨 위 고정 · 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
+    body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 고르고 <b>▲ ▼</b>로 순서를 바꿔요 · 홈 보드에서 타일을 <b>길게 눌러</b>도 바로 순서를 바꿀 수 있어요 · 수유·수면은 히어로 카드로 맨 위 고정 · 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
       '<div class="tile-toggle-list">' + rows + '</div>' +
       '<div class="cf-actions"><button type="button" class="btn btn-soft" data-tile-reset>기본 순서 · 전체 켜기</button>' +
       '<button type="button" class="btn btn-primary" id="tileModalDone">완료</button></div>';
@@ -3438,9 +3442,14 @@
     let arr = null;
     try { arr = JSON.parse(lsGet(TILE_ORDER_LS_KEY) || 'null'); } catch (e) { arr = null; }
     const base = defaultMovableOrder();
-    const out = [];
+    let out = [];
     if (Array.isArray(arr)) {
       arr.forEach(function (k) { if (base.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k); });
+    }
+    // 옛 기본값이 그대로 저장돼 있으면(사용자가 순서를 바꾼 적 없음) 새 빈도순 기본값으로 자동 이전한다.
+    if (out.length === LEGACY_DEFAULT_MOVABLE.length && out.every(function (k, i) { return k === LEGACY_DEFAULT_MOVABLE[i]; })) {
+      lsRemove(TILE_ORDER_LS_KEY);
+      out = [];
     }
     base.forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
     return out;
@@ -3486,6 +3495,7 @@
   }
 
   function renderBoard() {
+    if (reorderDrag) cancelReorderDrag();
     const stage = getStage();
     const now = Date.now();
     const day = computeDay(stage, now);
@@ -3554,6 +3564,230 @@
         endHtml +
       '</button>';
     }).join('');
+    // 순서 편집(롱프레스) 모드 상태를 다시 칠한 타일에도 이어서 적용
+    board.classList.toggle('is-reordering', reorderMode);
+    if (reorderMode && reorderSelected) {
+      const sel = board.querySelector('.widget[data-widget="' + reorderSelected + '"]');
+      if (sel) sel.classList.add('is-reorder-selected');
+      else reorderSelected = null;
+    }
+  }
+
+  /* =========================================================
+     ✋ 홈 보드 길게 눌러(롱프레스) 순서 편집 — 드래그 & 드롭 · 두 타일 눌러 맞바꾸기
+     - 약 400ms 이상 누르면 편집 모드 진입(짧은 탭은 기존처럼 패널 열기, 스크롤 이동 시 롱프레스 취소)
+     - 수유·수면(히어로)은 폴더 설정과 동일하게 맨 위 고정, 나머지 타일 순서를 bh_tiles_order에 저장
+     - 변경 즉시 보드 · 패널 상단 전환 탭(#panelSwitch) · ⚙️ 폴더 설정 모달 순서까지 동기화
+     ========================================================= */
+  const REORDER_PRESS_MS = 400;
+  const REORDER_MOVE_TOLERANCE = 10;
+  let reorderMode = false;
+  let reorderSelected = null;
+  let reorderPress = null;
+  let reorderDrag = null;
+  let reorderBarBuilt = false;
+  let suppressNextClick = false;
+  let suppressClickTimer = 0;
+  let reorderStartedAt = 0;
+
+  function reorderHeroKey() { return ORDER[getStage()][0]; }
+  function suppressClickBriefly() {
+    suppressNextClick = true;
+    window.clearTimeout(suppressClickTimer);
+    suppressClickTimer = window.setTimeout(function () { suppressNextClick = false; }, 500);
+  }
+  function ensureReorderBar() {
+    if (reorderBarBuilt) return $('#reorderBar');
+    const home = $('.home');
+    if (!home) return null;
+    const bar = document.createElement('div');
+    bar.className = 'reorder-bar';
+    bar.id = 'reorderBar';
+    bar.hidden = true;
+    bar.setAttribute('role', 'status');
+    bar.setAttribute('aria-live', 'polite');
+    bar.innerHTML = '<span class="reorder-hint">원하는 위치로 드래그하거나 두 타일을 눌러 바꾸세요</span>' +
+      '<button type="button" class="reorder-done" id="reorderDone" aria-label="순서 편집 완료">완료</button>';
+    const foot = $('.board-foot');
+    if (foot && foot.parentNode === home) home.insertBefore(bar, foot.nextSibling); else home.appendChild(bar);
+    bar.addEventListener('click', function (e) {
+      if (e.target.closest('#reorderDone')) { e.preventDefault(); exitReorderMode(); }
+    });
+    reorderBarBuilt = true;
+    return bar;
+  }
+  function updateReorderBar() {
+    const bar = reorderBarBuilt ? $('#reorderBar') : ensureReorderBar();
+    const foot = $('.board-foot');
+    if (bar) {
+      const hint = bar.querySelector('.reorder-hint');
+      if (hint) hint.textContent = reorderSelected ? '바꿀 타일을 누르거나 끌어다 놓으세요' : '원하는 위치로 드래그하거나 두 타일을 눌러 바꾸세요';
+      bar.hidden = !reorderMode;
+    }
+    if (foot) {
+      if (reorderMode) {
+        // 숨기기 직전 푸터 높이를 그대로 안내 바 높이로 맞춰 보드가 1px도 움직이지 않게 한다
+        const h = foot.offsetHeight;
+        if (bar && h > 0) bar.style.height = h + 'px';
+        foot.hidden = true;
+      } else {
+        foot.hidden = false;
+      }
+    }
+    const board = $('#board'); if (board) board.classList.toggle('is-reordering', reorderMode);
+  }
+  function enterReorderMode() {
+    if (reorderMode) return;
+    reorderMode = true;
+    reorderSelected = null;
+    reorderStartedAt = Date.now();
+    updateReorderBar();
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* ignore */ }
+  }
+  function exitReorderMode() {
+    if (!reorderMode) return;
+    cancelReorderDrag();
+    if (reorderPress) { window.clearTimeout(reorderPress.timer); reorderPress = null; }
+    reorderMode = false;
+    reorderSelected = null;
+    $$('#board .widget').forEach(function (el) {
+      el.classList.remove('is-reorder-selected', 'is-reorder-target', 'is-reorder-dragging', 'is-reorder-poked');
+    });
+    updateReorderBar();
+  }
+  /* 화면의 타일 key → bh_tiles_order 저장 슬롯 key. 히어로는 고정(null), 이유식·유아기의 수유·수면 타일은 food 슬롯을 쓴다. */
+  function reorderStorageKey(tileKey) {
+    const hero = reorderHeroKey();
+    if (tileKey === hero) return null;
+    if (hero !== 'feed' && tileKey === 'feed') return 'food';
+    return tileKey;
+  }
+  function renderPanelSwitch(w, stage) {
+    const sw = $('#panelSwitch');
+    if (!sw) return;
+    sw.innerHTML = fullTileOrder(stage).map(function (key) {
+      const m = WIDGETS[key];
+      const on = key === 'checkup' ? (w === 'vaccine' && vaxFolder === 'checkup')
+        : (key === 'vaccine' ? (w === 'vaccine' && vaxFolder === 'vax') : key === w);
+      return '<button type="button" class="sw-pill tone-' + m.tone + (on ? ' is-active' : '') + '" data-switch="' + key + '" aria-pressed="' + on + '">' +
+        '<svg class="' + (m.icon.indexOf('ci-') === 0 ? 'ci-ic sw-pill-ic' : 'ic sw-pill-ic') + '" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
+    }).join('');
+  }
+  function syncOrderUI() {
+    if (openWidget) renderPanelSwitch(openWidget, getStage());
+    const tm = tileModalBuilt ? $('#tileModal') : null;
+    if (tm && !tm.hidden) renderTileModal();
+  }
+  function applyReorderSelection() {
+    $$('#board .widget').forEach(function (el) {
+      el.classList.toggle('is-reorder-selected', reorderMode && reorderSelected === el.dataset.widget);
+    });
+    updateReorderBar();
+  }
+  function swapTiles(tileA, tileB) {
+    const ka = reorderStorageKey(tileA), kb = reorderStorageKey(tileB);
+    if (!ka || !kb || ka === kb) return false;
+    const movable = storedTileOrder();
+    const ia = movable.indexOf(ka), ib = movable.indexOf(kb);
+    if (ia < 0 || ib < 0) return false;
+    const tmp = movable[ia]; movable[ia] = movable[ib]; movable[ib] = tmp;
+    saveTileOrder(movable);
+    reorderSelected = null;
+    renderBoard();
+    syncOrderUI();
+    applyReorderSelection();
+    return true;
+  }
+  function handleReorderTapKey(key) {
+    if (!reorderMode || !WIDGETS[key]) return;
+    if (key === reorderHeroKey()) {
+      toast(WIDGETS[key].name + '은(는) 맨 위 히어로 카드로 고정돼 있어요');
+      return;
+    }
+    if (!reorderSelected) { reorderSelected = key; applyReorderSelection(); return; }
+    if (reorderSelected === key) { reorderSelected = null; applyReorderSelection(); return; }
+    const a = reorderSelected;
+    reorderSelected = null;
+    if (swapTiles(a, key)) toast(tileLabel(a) + ' ↔ ' + tileLabel(key) + ' 순서를 바꿨어요');
+    else applyReorderSelection();
+  }
+  function cancelPendingReorderPress() {
+    if (!reorderPress) return;
+    window.clearTimeout(reorderPress.timer);
+    reorderPress = null;
+  }
+  function startReorderDrag(press, e) {
+    const board = $('#board');
+    const el = board.querySelector('.widget[data-widget="' + press.key + '"]');
+    if (!el || el.classList.contains('is-hero')) return;
+    const rect = el.getBoundingClientRect();
+    const ghost = el.cloneNode(true);
+    ghost.classList.add('reorder-ghost');
+    ghost.classList.remove('is-reorder-selected', 'is-reorder-poked', 'is-reorder-dragging');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.position = 'fixed';
+    ghost.style.left = rect.left + 'px';
+    ghost.style.top = rect.top + 'px';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    ghost.style.margin = '0';
+    ghost.style.pointerEvents = 'none';
+    ghost.style.zIndex = '9999';
+    document.body.appendChild(ghost);
+    el.classList.add('is-reorder-dragging');
+    el.classList.remove('is-reorder-selected');
+    board.classList.add('is-dragging');
+    reorderDrag = {
+      pointerId: press.pointerId, key: press.key, el: el, ghost: ghost,
+      originX: rect.left, originY: rect.top,
+      offsetX: press.startX - rect.left, offsetY: press.startY - rect.top,
+      targetKey: null
+    };
+    updateReorderDrag(e.clientX, e.clientY);
+  }
+  function updateReorderDrag(x, y) {
+    const d = reorderDrag; if (!d) return;
+    const tx = x - d.offsetX - d.originX;
+    const ty = y - d.offsetY - d.originY;
+    d.ghost.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(1.035) rotate(-.6deg)';
+    let target = null;
+    const hero = reorderHeroKey();
+    $$('#board .widget').forEach(function (el) {
+      if (el === d.el || el.dataset.widget === hero) return;
+      const r = el.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) target = el.dataset.widget;
+    });
+    if (target !== d.targetKey) {
+      $$('#board .widget.is-reorder-target').forEach(function (el) { el.classList.remove('is-reorder-target'); });
+      d.targetKey = target;
+      if (target) {
+        const tEl = $('#board .widget[data-widget="' + target + '"]');
+        if (tEl) tEl.classList.add('is-reorder-target');
+      }
+    }
+  }
+  function cancelReorderDrag() {
+    const d = reorderDrag; if (!d) return;
+    reorderDrag = null;
+    if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+    if (d.el) d.el.classList.remove('is-reorder-dragging');
+    const board = $('#board');
+    if (board) {
+      board.classList.remove('is-dragging');
+      $$('#board .widget.is-reorder-target').forEach(function (el) { el.classList.remove('is-reorder-target'); });
+    }
+  }
+  function finishReorderDrag(x, y) {
+    const d = reorderDrag; if (!d) return;
+    updateReorderDrag(x, y);
+    const targetKey = d.targetKey;
+    const key = d.key;
+    cancelReorderDrag();
+    suppressClickBriefly();
+    if (targetKey && targetKey !== key) {
+      if (swapTiles(key, targetKey)) toast(tileLabel(key) + ' ↔ ' + tileLabel(targetKey) + ' 순서를 바꿨어요');
+    }
+    applyReorderSelection();
   }
 
   /* =========================================================
@@ -6663,13 +6897,7 @@
     if (aiTitleEl) aiTitleEl.textContent = w === 'sns' ? 'AI SNS 코치' : (w === 'sound' ? '수면 사운드 코치' : (w === 'community' ? '커뮤니티 가이드' : 'AI 코치'));
     $('#aiStageTag').textContent = w === 'sns' ? '캡션 · 수익화 연결' : (w === 'community' ? 'MZ맘 커뮤니티' : st.ageTag);
 
-    $('#panelSwitch').innerHTML = fullTileOrder(stage).map(function (key) {
-      const m = WIDGETS[key];
-      const on = key === 'checkup' ? (w === 'vaccine' && vaxFolder === 'checkup')
-        : (key === 'vaccine' ? (w === 'vaccine' && vaxFolder === 'vax') : key === w);
-      return '<button type="button" class="sw-pill tone-' + m.tone + (on ? ' is-active' : '') + '" data-switch="' + key + '" aria-pressed="' + on + '">' +
-        '<svg class="' + (m.icon.indexOf('ci-') === 0 ? 'ci-ic sw-pill-ic' : 'ic sw-pill-ic') + '" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
-    }).join('');
+    renderPanelSwitch(w, stage);
 
     const a = $('#paneAction'), g = $('#paneGuideBody');
     const sa = opts.resetScroll ? 0 : a.scrollTop;
@@ -7279,11 +7507,95 @@
   /* =========================================================
      Event wiring
      ========================================================= */
+  /* ---- ✋ 홈 보드 롱프레스 순서 편집 (Pointer Events · iOS Safari) ---- */
+  function setupReorderInteractions() {
+    ensureReorderBar();
+    const board = $('#board');
+    if (!board) return;
+
+    // iOS Safari 길게 누르기 콜아웃/이미지 드래그 방지
+    board.addEventListener('contextmenu', function (e) { if (reorderMode || reorderPress) e.preventDefault(); });
+    board.addEventListener('dragstart', function (e) { if (reorderMode || reorderPress) e.preventDefault(); });
+
+    board.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const card = e.target.closest ? e.target.closest('.widget') : null;
+      if (!card || card.closest('#board') !== board) return;
+      if (reorderPress || reorderDrag) return; // 멀티터치·중복 제스처 방지
+      const key = card.dataset.widget;
+      if (reorderMode) {
+        // 편집 모드에서는 바로 드래그/탭 받기 시작 (400ms 기다리지 않음)
+        reorderPress = { pointerId: e.pointerId, key: key, startX: e.clientX, startY: e.clientY, active: true, timer: 0 };
+        return;
+      }
+      const press = { pointerId: e.pointerId, key: key, startX: e.clientX, startY: e.clientY, active: false, timer: 0 };
+      press.timer = window.setTimeout(function () {
+        if (reorderPress !== press) return;
+        press.active = true;
+        enterReorderMode();
+        suppressClickBriefly();
+        const el = board.querySelector('.widget[data-widget="' + press.key + '"]');
+        if (el) {
+          el.classList.add('is-reorder-poked');
+          window.setTimeout(function () { el.classList.remove('is-reorder-poked'); }, 320);
+        }
+      }, REORDER_PRESS_MS);
+      reorderPress = press;
+    });
+
+    document.addEventListener('pointermove', function (e) {
+      const press = reorderPress;
+      if (!press || press.pointerId !== e.pointerId) return;
+      const dx = e.clientX - press.startX, dy = e.clientY - press.startY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (!press.active) {
+        // 롱프레스 전 손가락 이동 = 스크롤/스와이프 의도 → 롱프레스 취소
+        if (dist > REORDER_MOVE_TOLERANCE) cancelPendingReorderPress();
+        return;
+      }
+      if (!reorderMode) return;
+      if (!reorderDrag) {
+        if (dist < 6) return;
+        if (reorderStorageKey(press.key) == null) return; // 히어로는 끌 수 없음
+        startReorderDrag(press, e);
+      }
+      if (reorderDrag && reorderDrag.pointerId === e.pointerId) updateReorderDrag(e.clientX, e.clientY);
+    }, { passive: true });
+
+    document.addEventListener('pointerup', function (e) {
+      const press = reorderPress;
+      if (!press || press.pointerId !== e.pointerId) return;
+      window.clearTimeout(press.timer);
+      reorderPress = null;
+      if (reorderDrag && reorderDrag.pointerId === e.pointerId) {
+        finishReorderDrag(e.clientX, e.clientY);
+        return;
+      }
+      if (press.active && reorderMode) {
+        suppressClickBriefly();
+        handleReorderTapKey(press.key);
+      }
+    });
+
+    document.addEventListener('pointercancel', function (e) {
+      if (reorderPress && reorderPress.pointerId === e.pointerId) cancelPendingReorderPress();
+      if (reorderDrag && reorderDrag.pointerId === e.pointerId) cancelReorderDrag();
+    });
+
+    // 드래그·편집 중 iOS Safari 스크롤/바운스 막기
+    document.addEventListener('touchmove', function (e) {
+      if (reorderDrag || (reorderPress && reorderPress.active)) {
+        try { e.preventDefault(); } catch (err) { /* ignore */ }
+      }
+    }, { passive: false });
+  }
+
   function init() {
     applyTheme();
     applyNight();
     renderHeader();
     renderBoard();
+    setupReorderInteractions();
 
     /* ---- Top bar ---- */
     $('#themeBtn').addEventListener('click', function () {
@@ -7545,6 +7857,15 @@
       _tileResizeTimer = window.setTimeout(function () { renderBoard(); }, 120);
     });
     $('#board').addEventListener('click', function (e) {
+      if (reorderMode) {
+        // 편집 모드: 롱프레스/드래그 직후 딸려오는 클릭은 무시, 빈 공간 탭은 편집 종료
+        if (suppressNextClick) { suppressNextClick = false; e.preventDefault(); e.stopPropagation(); return; }
+        if (Date.now() - reorderStartedAt < 300) return;
+        const rCard = e.target.closest ? e.target.closest('.widget') : null;
+        if (!rCard) { exitReorderMode(); return; }
+        handleReorderTapKey(rCard.dataset.widget);
+        return;
+      }
       const cpBtn = e.target.closest('[data-coparent-open]');
       if (cpBtn) { e.preventDefault(); e.stopPropagation(); openCoparentModal(); return; }
       const quick = e.target.closest('[data-quick]');
@@ -8446,6 +8767,7 @@
     /* ---- Keyboard ---- */
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if (reorderMode) { exitReorderMode(); return; }
         const thm = $('#themeModal');
         if (thm && !thm.hidden) { closeThemeModal(); return; }
         const pm = $('#photoModal');
