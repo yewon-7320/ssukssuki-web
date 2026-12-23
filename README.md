@@ -1,6 +1,6 @@
 # 애기어때 · 올인원 육아 홈보드 (ssukssuki-web)
 
-수유·수면·배변·이유식·병원·필수예방접종 37종·트렌드 쇼핑·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 **한 화면(100dvh, 스크롤 0) 오브제 보드**에 담고, **6자리 초대 코드**로 아빠·친정엄마와 실시간 동기화하는 상용 웹앱(PWA)입니다.
+수유·수면·기저귀·이유식·병원·필수예방접종 37종·트렌드 쇼핑·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 **한 화면(100dvh, 스크롤 0) 오브제 보드**에 담고, **6자리 초대 코드**로 아빠·친정엄마와 실시간 동기화하는 상용 웹앱(PWA)입니다.
 
 - 미니앱 `mini-apps/baby-homeboard`의 10타일 홈보드, 72:28 포커스 연동 가변 분할 패널, 6종 무드 테마, 새벽 수유 저조도 나이트 모드, 연년생 다자녀 전환, 37종 질병관리청 국가필수예방접종, 49곡 사운드&동화, 성장컷 업로드 확인·삭제 모달, SNS 스튜디오, 엄마 커뮤니티를 그대로 이식했습니다.
 - **아이폰 홈화면 설치(PWA)** · 링크 공유 · 오프라인 앱 쉘 · safe-area(노치/홈 인디케이터) 대응.
@@ -77,7 +77,7 @@ NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/preview
 | `/api/family` | `GET ?code=123456` | 가족 스냅샷(구성원·아이·기록·예방접종·사진 서명 URL·커뮤니티) |
 | `/api/family` | `POST {action:"create"|"join", ...}` | 가족 공간 생성(6자리 코드) / 코드로 합류 |
 | `/api/children` | `POST {action:"upsert"|"delete", ...}` | 연년생 아이 추가·수정·삭제 |
-| `/api/logs` | `POST {action:"upsert"|"delete", ...}` | 수유·수면·배변·이유식·체온·병원 기록 |
+| `/api/logs` | `POST {action:"upsert"|"delete", ...}` | 수유·수면·기저귀·이유식·체온·병원 기록 |
 | `/api/vaccinations` | `POST {action:"upsert"|"delete", ...}` | 37종 예방접종 완료·접종일 |
 | `/api/photos` | `POST {action:"upload"|"delete", ...}` | 성장컷 업로드(Storage) · 삭제 |
 | `/api/community` | `GET ?code=`, `POST {action:"post"|"comment"|"like", ...}` | 엄마 커뮤니티 글·댓글·공감 |

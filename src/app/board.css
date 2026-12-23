@@ -3329,3 +3329,55 @@ html, body { overscroll-behavior: none; }
   .board-foot { padding: 3px; }
   .foot-coparent, .foot-tiles, .feedback-link { min-height: 36px; padding: 0 9px; font-size: 10px; }
 }
+
+/* =========================================================================
+   수유·수면 해열제 투약 타이머 연동 — 홈 히어로 한 줄 배지 · 패널 상단 카드
+   ========================================================================= */
+.feed-med-idle {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 8px; padding: 8px 10px;
+  border-radius: 16px; border: 1px dashed var(--line-2); background: var(--canvas);
+}
+.feed-med-idle-txt { font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.4; word-break: keep-all; }
+.feed-med-open { flex: 0 0 auto; white-space: nowrap; }
+.feed-med-card { margin: 0 0 10px; }
+.feed-med-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; }
+.feed-med-check {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 8px 9px; border-radius: 12px; background: var(--stone); border: 1px solid transparent;
+}
+.feed-med-check-k { font-size: 10.5px; font-weight: 800; color: var(--ink-2); }
+.feed-med-check b { font-size: 12px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.3; word-break: keep-all; }
+.feed-med-check.is-due { background: var(--danger-bg); }
+.feed-med-check.is-due .feed-med-check-k, .feed-med-check.is-due b { color: var(--danger-ink); }
+.feed-med-check.is-over b { color: var(--muted); }
+.feed-med-quick { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }
+.feed-med-quick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.feed-med-quick-k { flex: 0 0 auto; min-width: 62px; font-size: 10.5px; font-weight: 800; color: var(--ink-2); }
+.feed-med-chip {
+  min-height: 32px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line-2);
+  background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.feed-med-chip[data-act="med-quick-add"] { background: var(--sage-soft); border-color: transparent; color: var(--sage-ink); }
+.feed-med-chip[data-class="ibuprofen"] { background: var(--peach-soft); color: var(--peach-ink); }
+.feed-med-chip:active { opacity: .7; }
+.feed-med-foot { display: flex; justify-content: flex-end; }
+.feed-med-more {
+  padding: 4px 2px; border: 0; background: transparent; color: var(--muted);
+  font-family: var(--font-sans); font-size: 10.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.widget.objet.is-hero .w-med-badge {
+  margin-top: 1px; padding: 2px 7px; border-radius: 999px;
+  background: rgba(243, 217, 184, .12); border: 1px solid rgba(243, 217, 184, .22);
+  color: var(--mat-fg); box-shadow: none;
+  font-size: 8.5px; line-height: 1.35; letter-spacing: -.01em;
+}
+.widget.objet.is-hero .w-med-badge.is-urgent { background: var(--mat-accent); border-color: transparent; color: var(--mat-bg); }
+.widget.objet.is-hero .w-med-badge[hidden] { display: none; }
+@media (min-width: 900px) {
+  .widget.objet.is-hero .w-med-badge { font-size: 11px; padding: 3px 10px; }
+}
+
+@media (max-width: 380px) {
+  .widget.objet:not(.is-hero) .w-med-badge { padding: 1px 5px; font-size: 8px; line-height: 1.2; }
+}

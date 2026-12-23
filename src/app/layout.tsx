@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "애기어때 · 올인원 육아 홈보드",
   description:
-    "수유·수면·배변·이유식·병원·필수예방접종 37종·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 한 화면에. 6자리 초대 코드로 가족과 실시간 동기화하는 올인원 육아 앱 애기어때.",
+    "수유·수면·기저귀·이유식·병원·필수예방접종 37종·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 한 화면에. 6자리 초대 코드로 가족과 실시간 동기화하는 올인원 육아 앱 애기어때.",
   applicationName: "애기어때",
   manifest: "/manifest.json",
   appleWebApp: {
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "애기어때 · 올인원 육아 홈보드",
-    description: "수유·수면·배변·이유식·병원·예방접종·성장컷·사운드&동화·커뮤니티를 한 화면에",
+    description: "수유·수면·기저귀·이유식·병원·예방접종·성장컷·사운드&동화·커뮤니티를 한 화면에",
   },
   other: {
     "mobile-web-app-capable": "yes",
