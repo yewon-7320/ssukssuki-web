@@ -47,6 +47,8 @@
     sleepStart: 'bh_sleep_start',
     tempLast: 'bh_temp_last',
     medAt: 'bh_med_at',
+    medClass: 'bh_med_class',
+    medDosePrefix: 'bh_med_dose_',
     foodPrefix: 'bh_food_',
     allergyPrefix: 'bh_allergy_',
     readyPrefix: 'bh_ready_',
@@ -1567,6 +1569,14 @@
   let pendingStoolNote = '';
   let sliderTemp = null;
   let uploadError = '';
+  /* ---------- 🩺 사진 상태 점검 state (사진은 메모리에만 두고 저장·전송하지 않는다) ---------- */
+  let diaperTab = 'log';      // 'log' | 'photo' — 배변 패널 탭
+  let hospitalTab = 'log';    // 'log' | 'photo' — 병원·체온 패널 탭
+  let stoolCheck = { photo: null, color: null, chips: {} };
+  let rashCheck = { photo: null, color: null, chips: {} };
+  /* ---------- 💊 해열제 투약 타이머 state ---------- */
+  let medOffsetMin = 0;      // 0 | 60 | 120 — '방금 전 / 1시간 전 / 2시간 전'
+  let medCustomAt = null;    // 직접 고른 투약 시각 타임스탬프
   let photoDraft = null;       // { data, tag, caption, error } — picked photo, not saved until confirmed
   let photoDelete = null;      // { id, src, time, caption, tag } — photo waiting for delete confirmation
   let photoModalMode = null;   // 'upload' | 'delete'
@@ -1855,6 +1865,7 @@
     setActiveChild(id);
     activeQ = null; shopCat = null; photoFilter = 'all'; teaserOpen = false;
     pendingStoolNote = ''; sliderTemp = null; uploadError = ''; snsFlash = null;
+    resetCheckState();
     window.clearTimeout(snsFlashTimer);
     commOpenPost = null; commCmtDraft = '';
     vaxFilter = 'upcoming';
@@ -2720,7 +2731,7 @@
         sliderTemp = a.value;
         applied++;
       } else if (a.type === 'med') {
-        lsSet(ck(K.medAt), now);
+        recordMedDose(getMedSelectedClass(), now);
         applied++;
       } else if (a.type === 'sleep-start') {
         const st = Number(lsGet(ck(K.sleepStart))) || 0;
@@ -2801,9 +2812,22 @@
       $$('[data-sleep-elapsed]').forEach(function (n) { n.textContent = fmtTimer(now - day.sleepStart); });
     }
     if (openWidget === 'hospital') {
-      const medAt = Number(lsGet(ck(K.medAt))) || 0;
-      if (medAt) {
-        $$('[data-med-elapsed]').forEach(function (n) { n.textContent = fmtElapsed(now - medAt); });
+      const lastMed = getLastMed();
+      if (lastMed) {
+        $$('[data-med-elapsed]').forEach(function (n) { n.textContent = fmtMedElapsed(now - lastMed.at); });
+        const pct = clamp(Math.round((now - lastMed.at) / MED_SAME_MIN * 100), 0, 100) + '%';
+        $$('[data-med-progress]').forEach(function (n) { n.style.width = pct; });
+      }
+    }
+    checkMedAlerts(now);
+    const tileMedBadge = document.querySelector('#board [data-med-tile-badge]');
+    if (tileMedBadge) {
+      const mb = medTileBadge(now);
+      if (!mb) tileMedBadge.hidden = true;
+      else if (tileMedBadge.textContent !== mb.text || tileMedBadge.hidden) {
+        tileMedBadge.hidden = false;
+        tileMedBadge.textContent = mb.text;
+        tileMedBadge.classList.toggle('is-urgent', !!mb.urgent);
       }
     }
     if (document.querySelector('[data-golden-live]')) updateGoldenLive(now, stage, day);
@@ -2847,9 +2871,10 @@
       const st = tempStatus(t.value);
       const oc = openClinics(now);
       const gauge = clamp(Math.round((t.value - 35.5) / 4.5 * 100), 0, 100);
+      const mb = medTileBadge(now);
       return {
-        big: t.value.toFixed(1), unit: '°', gauge: gauge, icon: 'i-thermo',
-        aria: '체온 ' + t.value.toFixed(1) + '도, ' + st.label + ', 지금 진료 중 ' + oc.openCount + '곳'
+        big: t.value.toFixed(1), unit: '°', gauge: gauge, icon: 'i-thermo', medBadge: mb,
+        aria: '체온 ' + t.value.toFixed(1) + '도, ' + st.label + ', 지금 진료 중 ' + oc.openCount + '곳' + (mb ? ', ' + mb.text : '')
       };
     }
     if (key === 'shopping') {
@@ -2974,6 +2999,7 @@
         return '<div class="widget objet ' + mat + ' is-hero" data-widget="' + key + '" data-hero="1" role="group" aria-label="' + esc(w.name + ' 위젯') + '">' +
           '<button type="button" class="w-hit" data-hero-open="1" aria-label="' + ariaLabel + '"></button>' +
           '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span>' +
+            (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
             '<button type="button" class="coparent-badge" data-coparent-open="1" aria-label="공동양육자 초대 열기 · ' + esc(cpBadgeText()) + '"><span class="cp-dot" aria-hidden="true"></span>' + esc(cpBadgeText()) + '</button>' +
           '</span>' +
           heroSubHtml(stage, day, now) +
@@ -2983,7 +3009,9 @@
         '</div>';
       }
       return '<button type="button" class="widget objet ' + mat + (c.sfxPlaying ? ' is-playing' : '') + '" data-widget="' + key + '" aria-label="' + ariaLabel + '">' +
-        '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span></span>' +
+        '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span>' +
+          (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
+        '</span>' +
         subHtml +
         visual +
         '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + '</span>' +
@@ -3508,8 +3536,424 @@
       '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg><span>' + esc(sleepMsg) + '</span></div>';
   }
 
+  /* =========================================================
+     🩺 사진 상태 점검 — 배변(대변) · 병원·체온(피부 발진)
+     ========================================================= */
+  const MED_WARN_HEAD = '⚕️ 주의:';
+  const MED_WARN_BODY = '이 점검 결과는 육아 참고용 안내이며 의학적 진단이 아닙니다. 아이의 정확한 상태 확인과 치료는 반드시 소아청소년과 의사의 직접 진료를 받으셔야 가장 정확합니다.';
+  function medWarnHtml() {
+    return '<div class="med-warn" role="note"><p><strong>' + MED_WARN_HEAD + '</strong> ' + esc(MED_WARN_BODY) + '</p></div>';
+  }
+
+  const STOOL_CHECK = {
+    key: 'stool', inputId: 'stoolPhotoInput', clearAct: 'stool-clear', chipAct: 'stool-chip', chipAttr: 'scheck',
+    title: '대변 사진 상태 점검',
+    sub: '사진을 올리고 눈으로 본 상태를 함께 골라 보세요',
+    uploadLabel: '대변 사진 올리기',
+    uploadHint: '기저귀에 싼 대변을 찍어 올려 주세요',
+    previewAlt: '올린 대변 사진 미리보기',
+    chipsLabel: '눈으로 본 대변 상태 (여러 개 고를 수 있어요)',
+    resultAria: '대변 사진 상태 점검 결과',
+    resultPrefix: '점검 결과',
+    careTitle: '집에서 볼 수 있는 케어 팁',
+    redTitle: '소아과 즉시 진료가 필요한 위험 신호',
+    sampleMap: { yellow: 'golden', brown: 'golden', green: 'green', red: 'blood', dark: 'blood', white: 'white' },
+    chips: [
+      {
+        id: 'golden', label: '황금/겨자색', level: 'ok',
+        title: '황금·겨자색 — 정상 범위로 보여요',
+        desc: '모유수유 아기에게 흔한 노란 황금빛·겨자색 변은 정상 범위예요. 묽기와 횟수가 평소와 비슷하고 아이가 잘 먹고 잘 자면 크게 걱정하지 않아도 돼요.',
+        care: [
+          '변 색은 모유·분유·이유식에 따라 조금씩 달라져요. 작은 알갱이가 섞여도 정상이에요.',
+          '평소와 비교해 횟수·묽기·냄새가 달라졌는지 함께 살펴봐요.',
+          '피부가 붉어지지 않게 기저귀는 자주 갈아 주세요.'
+        ],
+        red: []
+      },
+      {
+        id: 'green', label: '녹변', level: 'warn',
+        title: '녹변 — 대부분 괜찮아요',
+        desc: '철분이 든 분유, 녹황색 이유식, 장이 빨리 비워질 때 녹색 변을 볼 수 있어요. 아이가 잘 먹고 컨디션이 좋으면 크게 걱정하지 않아도 돼요.',
+        care: [
+          '최근 먹인 분유·이유식·철분제를 바꿨는지 떠올려 보세요.',
+          '묽은 녹변이 잦거나 냄새가 심하면 수분 섭취와 횟수를 함께 확인해요.',
+          '녹변 자체보다 아이의 컨디션과 소변량을 보는 게 중요해요.'
+        ],
+        red: ['녹색 점액변이 계속되거나 피가 섞이면 소아과 진료']
+      },
+      {
+        id: 'watery', label: '묽은변/물설사', level: 'warn',
+        title: '묽은변·물설사 — 수분 보충을 먼저 챙겨요',
+        desc: '변에 물이 배어 나오거나 하루 여러 번 묽은 변을 보면 수분이 빠르게 부족해질 수 있어요. 모유·분유는 평소대로 자주 먹이고, 소변 횟수와 기저귀 무게를 함께 확인해 주세요.',
+        care: [
+          '소아과 안내에 따라 경구수액(ORS)을 조금씩 자주 먹여요.',
+          '기저귀를 자주 갈고 엉덩이는 물로 씻어 잘 말려요.',
+          '설사 중에는 새 음식·과일주스·단 음료는 피해요.'
+        ],
+        red: ['하루 6~8회 이상 물설사가 잦거나 6~8시간 이상 소변이 없으면 즉시 진료']
+      },
+      {
+        id: 'mucus', label: '점액변', level: 'warn',
+        title: '점액변 — 조금은 흔할 수 있어요',
+        desc: '변 표면에 맑은 젤리 같은 점액이 조금 묻어 나오는 건 장 점막이 정상적으로 분비하는 것일 수 있어요. 이유식 시작기나 콧물·묽은 변과 함께일 때도 흔해요.',
+        care: [
+          '점액의 양과 색(맑음·노랑·피)을 사진으로 남겨 두세요.',
+          '새로 시작한 음식이 있으면 잠시 멈추고 지켜봐요.',
+          '묽은 변·열이 함께 있으면 수분을 자주 챙겨요.'
+        ],
+        red: ['점액에 피가 섞이거나 2~3일 넘게 계속되고 보채면 소아과 진료']
+      },
+      {
+        id: 'white', label: '흰색/회백색', level: 'alert',
+        title: '흰색·회백색 변 — 바로 소아과 진료가 필요해요',
+        desc: '흰색·회백색(분필색) 변은 담즙이 장으로 나오지 못하는 드물지만 심각한 원인일 수 있어요. 기다리지 말고 오늘 바로 소아청소년과에 보여 주세요.',
+        care: [
+          '흰 변이 나온 기저귀(또는 사진)를 챙겨 병원에 가져가요.',
+          '소변 색이 진한 노란색·갈색인지, 피부나 눈 흰자위가 노래 보이는지 함께 확인해요.'
+        ],
+        red: ['흰색·회백색 변은 원인이 확인될 때까지 바로 소아과·응급실 진료']
+      },
+      {
+        id: 'blood', label: '검정/혈변', level: 'alert',
+        title: '검정·혈변 — 피가 섞였을 수 있어요',
+        desc: '신생아 태변 시기를 지났는데 새까만 변이 나오거나, 붉은 피·선홍색 점이 섞인 변은 위장관 출혈일 수 있어요. 기저귀를 사진으로 찍어 두고 바로 소아청소년과에 보여 주세요.',
+        care: [
+          '해당 기저귀를 싸 들고 병원에 가요. 사진도 함께 보여 주세요.',
+          '아이가 창백하거나 보채고 축 처지면 응급실로 바로 가요.'
+        ],
+        red: ['검정변·혈변은 즉시 소아과 진료 (창백·축 처짐이면 응급실)']
+      }
+    ],
+    alwaysRed: [
+      '회백색·흰색 변, 검정색 변(신생아 태변 제외), 붉은 피가 섞인 변',
+      '잦은 물설사와 함께 6~8시간 이상 소변이 없거나 입이 마르고 축 처짐',
+      '24시간 넘게 소변이 없거나, 토하면서 잘 못 먹고 보챔'
+    ]
+  };
+
+  const RASH_CHECK = {
+    key: 'rash', inputId: 'rashPhotoInput', clearAct: 'rash-clear', chipAct: 'rash-chip', chipAttr: 'rcheck',
+    title: '피부 발진 사진 점검',
+    sub: '사진을 올리고 부위와 양상을 함께 골라 보세요',
+    uploadLabel: '피부 발진 사진 올리기',
+    uploadHint: '발진 부위를 또렷하게 찍어 올려 주세요',
+    previewAlt: '올린 피부 발진 사진 미리보기',
+    chipsLabel: '발진 부위·양상 (여러 개 고를 수 있어요)',
+    resultAria: '피부 발진 사진 점검 결과',
+    resultPrefix: '점검 결과',
+    careTitle: '보습·통풍 케어 팁',
+    redTitle: '즉시 병원·응급실 방문이 필요한 신호',
+    sampleMap: {},
+    chips: [
+      {
+        id: 'face', label: '얼굴·볼 태열', level: 'warn',
+        title: '얼굴·볼 태열 — 보습과 통풍부터 챙겨요',
+        desc: '생후 몇 주~몇 달 아기 볼과 이마에 붉고 거친 발진이 흔해요. 흔히 태열이라 부르며 피부 장벽이 자리를 잡으면서 점차 좋아지는 경우가 많아요.',
+        care: [
+          '세안 후 3분 안에 무향 보습제를 듬뿍 발라 주세요.',
+          '방 온도 20~22°C·습도 50~60%를 유지하고 땀이 나지 않게 해 주세요.',
+          '목욕은 미지근한 물로 짧게, 수건으로 두드리듯 물기를 닦아요.',
+          '손톱을 짧게 깎아 긁지 않게 해 주세요.'
+        ],
+        red: ['진물·노란 딱지가 앉거나, 2주 넘게 번지고 아이가 밤에 못 잘 만큼 가려워하면 소아과·피부과 진료']
+      },
+      {
+        id: 'diaper', label: '기저귀 부위', level: 'warn',
+        title: '기저귀 부위 발진 — 자주 갈고 잘 말려요',
+        desc: '기저귀가 닿는 부위가 붉고 매끈해지는 기저귀 발진은 젖은 기저귀와 마찰로 흔하게 생겨요. 기저귀를 자주 갈고 물로 씻어 잘 말려 주세요.',
+        care: [
+          '2~3시간마다 자주 갈고, 대변은 바로 갈아요.',
+          '물티슈 대신 미지근한 물로 씻기고 두드려 말려요.',
+          '산화아연 성분 보호 크림을 두껍게 발라 주세요.',
+          '기저귀를 잠시 풀어 공기가 통하게 해 주세요.'
+        ],
+        red: ['물집·노란 딱지·진물, 고름이 생기거나 3일 넘게 계속되고 아파하면 소아과 진료']
+      },
+      {
+        id: 'spots', label: '붉은 반점·두드러기', level: 'warn',
+        title: '붉은 반점·두드러기 — 모양과 번짐을 살펴요',
+        desc: '새 음식·새 옷·세제·열·땀 등에 의해 생길 수 있어요. 두드러기는 모기물처럼 부풀어 오르다 사라지기도 해요. 같은 곳을 하루 한 번씩 같은 각도로 사진을 찍어 두면 변화를 보여 주기 좋아요.',
+        care: [
+          '최근 새로 먹인 음식·새 옷·세제를 떠올려 적어 두고 일단 피해요.',
+          '시원하게 해 주고 긁지 않게 해요.',
+          '사진을 찍어 번지는 범위와 시간을 비교해요.'
+        ],
+        red: ['짧은 시간에 온몸으로 빠르게 번지거나 입술·눈꺼풀·혀가 붓고 숨이 가쁘면 즉시 119 응급실']
+      },
+      {
+        id: 'blister', label: '물집·진물', level: 'alert',
+        title: '물집·진물 — 병원 상담이 필요해요',
+        desc: '물집, 노란 딱지, 진물은 세균·바이러스 감염이나 습진이 덧났을 수 있어요. 터뜨리지 말고 소아청소년과·피부과에 보여 주세요.',
+        care: [
+          '물집을 터뜨리지 말고, 진물이 옷에 묻으면 자주 갈아요.',
+          '손을 씻고 부위를 만지지 않게 해요.',
+          '목욕·세제 자극을 줄이고 긁지 않게 해 주세요.'
+        ],
+        red: ['물집·진물·고름이 생기거나 번지면 소아과·피부과 진료']
+      },
+      {
+        id: 'fever', label: '38도 이상 발열 동반', level: 'alert',
+        title: '발열 동반 — 생후 3개월 미만은 즉시 진료',
+        desc: '발진과 발열이 함께 있으면 단순 태열이 아닐 수 있어요. 생후 3개월 미만 아기는 38.0°C 이상이면 지체 없이 소아과·응급실로 가야 해요.',
+        care: [
+          '체온과 발진이 생긴 시각을 적어 두세요.',
+          '수분을 조금씩 자주 먹여요.',
+          '해열제는 소아과 안내대로 먹여요.'
+        ],
+        red: ['생후 3개월 미만은 38.0°C 이상이면 즉시 응급실']
+      }
+    ],
+    alwaysRed: [
+      '입술·혀·눈꺼풀·목이 붓고 숨이 가쁘거나 쌕쌕거림 (즉시 119)',
+      '빠르게 온몸으로 번지는 두드러기·반점',
+      '고름·물집·진물이 번지거나 통증이 심함',
+      '38도 이상 발열 동반 (특히 생후 3개월 미만은 즉시)',
+      '축 처지고 잘 안 깨거나 경련·멍한 상태'
+    ]
+  };
+
+  function rgbHex(r, g, b) {
+    function h2(n) { const s = Math.max(0, Math.min(255, Math.round(n))).toString(16); return s.length < 2 ? '0' + s : s; }
+    return '#' + h2(r) + h2(g) + h2(b);
+  }
+  function rgbHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) {
+      if (mx === r) h = 60 * (((g - b) / d) % 6);
+      else if (mx === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    return { h: h, s: mx ? d / mx : 0, v: mx };
+  }
+
+  /* 사진의 가운데 영역에서 대표 색감을 샘플링한다 — 참고용 보조 */
+  function samplePhotoColor(dataUrl) {
+    return new Promise(function (resolve) {
+      const img = new Image();
+      img.onerror = function () { resolve(null); };
+      img.onload = function () {
+        try {
+          const c = document.createElement('canvas');
+          const sw = Math.min(64, img.naturalWidth || img.width || 64);
+          const sh = Math.min(64, img.naturalHeight || img.height || 64);
+          c.width = sw; c.height = sh;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, sw, sh);
+          const d = ctx.getImageData(0, 0, sw, sh).data;
+          const x0 = Math.floor(sw * 0.2), x1 = Math.ceil(sw * 0.8);
+          const y0 = Math.floor(sh * 0.2), y1 = Math.ceil(sh * 0.8);
+          let r = 0, g = 0, b = 0, n = 0, whiteCount = 0;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              const i = (y * sw + x) * 4;
+              if (d[i + 3] < 128) continue;
+              const pr = d[i], pg = d[i + 1], pb = d[i + 2];
+              const mx = Math.max(pr, pg, pb), mn = Math.min(pr, pg, pb);
+              const v = mx / 255, s = mx ? (mx - mn) / mx : 0;
+              if (s < 0.06 && v > 0.94) continue; // 기저귀·배경 하이라이트 제외
+              r += pr; g += pg; b += pb; n++;
+              if (s < 0.10 && v > 0.78) whiteCount++;
+            }
+          }
+          if (!n) { resolve({ hex: '#E9E4DA', label: '색감을 읽지 못했어요', kind: 'unknown' }); return; }
+          const ar = r / n, ag = g / n, ab = b / n;
+          const hex = rgbHex(ar, ag, ab);
+          const hsv = rgbHsv(ar, ag, ab);
+          let kind = 'other', label = '기타 색감';
+          if (whiteCount / n > 0.72 && hsv.s < 0.16) { kind = 'white'; label = '흰색·회백색 계열'; }
+          else if (hsv.v < 0.2) { kind = 'dark'; label = '검정·짙은색 계열'; }
+          else if (hsv.s < 0.14 && hsv.v > 0.7) { kind = 'white'; label = '흰색·회백색 계열'; }
+          else if ((hsv.h < 12 || hsv.h >= 340) && hsv.s > 0.3) { kind = 'red'; label = '붉은색 계열'; }
+          else if (hsv.h >= 12 && hsv.h < 38) { if (hsv.v < 0.5) { kind = 'brown'; label = '갈색 계열'; } else { kind = 'yellow'; label = '노란·황금 계열'; } }
+          else if (hsv.h >= 38 && hsv.h < 72) { kind = 'yellow'; label = '노란·황금 계열'; }
+          else if (hsv.h >= 72 && hsv.h < 170) { kind = 'green'; label = '녹색 계열'; }
+          else if (hsv.h >= 170 && hsv.h < 260) { kind = 'other'; label = '푸른·보라 계열'; }
+          else if (hsv.v < 0.45) { kind = 'dark'; label = '검정·짙은색 계열'; }
+          resolve({ hex: hex, label: label, kind: kind });
+        } catch (e) { resolve(null); }
+      };
+      img.src = dataUrl;
+    });
+  }
+
+  function checkTabsHtml(widget, active, logLabel, photoLabel) {
+    function tab(id, label) {
+      const on = active === id;
+      return '<button type="button" class="check-tab' + (on ? ' is-active' : '') + '" role="tab" id="' + widget + 'Tab-' + id + '" aria-selected="' + on + '" data-act="' + widget + '-tab" data-tab="' + id + '">' + label + '</button>';
+    }
+    return '<div class="check-tabs" role="tablist" aria-label="' + (widget === 'diaper' ? '배변 패널 보기' : '병원·체온 패널 보기') + '">' +
+        tab('log', logLabel) + tab('photo', photoLabel) +
+      '</div>';
+  }
+
+  function checkPhotoHtml(cfg, st) {
+    if (!st.photo) {
+      return '<label class="btn btn-soft btn-block upload-btn check-upload" for="' + cfg.inputId + '">' +
+          '<svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>' + esc(cfg.uploadLabel) +
+          '<span class="check-upload-hint">' + esc(cfg.uploadHint) + '</span>' +
+        '</label>' +
+        '<input type="file" id="' + cfg.inputId + '" class="sr-only" accept="image/*">';
+    }
+    const color = st.color;
+    const sw = color && color.hex ? color.hex : '#E9E4DA';
+    const label = color && color.label ? color.label : '색감을 읽지 못했어요';
+    return '<div class="check-photo">' +
+        '<div class="check-photo-frame"><img src="' + st.photo + '" alt="' + esc(cfg.previewAlt) + '"></div>' +
+        '<div class="check-photo-info">' +
+          '<div class="check-swatch-row"><span class="check-swatch" style="background:' + sw + '" aria-hidden="true"></span>' +
+            '<div><b>사진 대표 색감</b><span>' + esc(label) + '</span></div></div>' +
+          '<p class="check-photo-note">조명·배경에 따라 달라 보일 수 있어요 · 참고용 보조</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="check-photo-btns">' +
+        '<label class="btn btn-sm btn-soft" for="' + cfg.inputId + '">사진 다시 고르기</label>' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-act="' + cfg.clearAct + '">지우기</button>' +
+      '</div>' +
+      '<input type="file" id="' + cfg.inputId + '" class="sr-only" accept="image/*">';
+  }
+
+  function checkChipsHtml(cfg, st) {
+    const chips = cfg.chips.map(function (c) {
+      const on = !!st.chips[c.id];
+      return '<button type="button" class="check-chip level-' + c.level + '" data-act="' + cfg.chipAct + '" data-' + cfg.chipAttr + '="' + c.id + '" aria-pressed="' + on + '">' +
+          (c.level === 'alert' ? '<span class="check-chip-flag" aria-hidden="true">⚠</span>' : '') +
+          esc(c.label) +
+        '</button>';
+    }).join('');
+    return '<div class="check-chips-block">' +
+        '<div class="check-chips-label" id="' + cfg.key + 'ChipsLabel">' + esc(cfg.chipsLabel) + '</div>' +
+        '<div class="check-chips" role="group" aria-labelledby="' + cfg.key + 'ChipsLabel">' + chips + '</div>' +
+      '</div>';
+  }
+
+  function checkResultHtml(cfg, st) {
+    const chosen = cfg.chips.filter(function (c) { return st.chips[c.id]; });
+    const hasPhoto = !!st.photo;
+    let entries = chosen.slice();
+    let fromPhoto = false;
+    if (!entries.length) {
+      if (!hasPhoto) return '';
+      const kind = st.color && st.color.kind;
+      const mappedId = kind ? cfg.sampleMap[kind] : null;
+      if (mappedId) {
+        entries = cfg.chips.filter(function (c) { return c.id === mappedId; });
+        fromPhoto = entries.length > 0;
+      }
+    }
+    const rank = { ok: 0, warn: 1, alert: 2 };
+    let level = 'info';
+    if (entries.length) {
+      level = entries.reduce(function (acc, c) { return rank[c.level] > rank[acc] ? c.level : acc; }, 'ok');
+    }
+    const care = [], red = [];
+    function pushUnique(arr, item) { if (item && arr.indexOf(item) === -1) arr.push(item); }
+    entries.forEach(function (c) { c.care.forEach(function (t) { pushUnique(care, t); }); });
+    entries.forEach(function (c) { c.red.forEach(function (t) { pushUnique(red, t); }); });
+    cfg.alwaysRed.forEach(function (t) { pushUnique(red, t); });
+
+    const colorOk = st.color && st.color.hex && st.color.kind && st.color.kind !== 'unknown';
+    const colorLine = colorOk
+      ? '<p class="check-src"><span class="check-swatch check-swatch-sm" style="background:' + st.color.hex + '" aria-hidden="true"></span>사진 대표 색감: ' + esc(st.color.label || '') + ' (참고용 보조)</p>'
+      : '';
+
+    let head = '', intro = '';
+    if (entries.length) {
+      const labels = entries.map(function (c) { return c.label; }).join(' · ');
+      const levelLabel = level === 'alert' ? '진료 필요 신호' : (level === 'warn' ? '주의 깊게 살펴보기' : '정상 범위 참고');
+      head = '<div class="check-result-top"><span class="check-level level-' + level + '">' + levelLabel + '</span>' +
+          '<b>' + esc(cfg.resultPrefix) + ' · ' + esc(labels) + '</b></div>';
+      if (fromPhoto) {
+        intro = '<p class="check-result-intro">사진 색감으로 본 참고 결과예요. 사진은 조명과 배경에 따라 달라 보일 수 있으니, 위 칩에서 눈으로 본 상태를 꼭 함께 확인해 주세요.</p>';
+      } else if (chosen.length > 1) {
+        intro = '<p class="check-result-intro">' + chosen.length + '가지 상태를 함께 골랐어요. 고른 상태를 모두 합쳐서 안내해 드려요.</p>';
+      }
+    } else {
+      head = '<div class="check-result-top"><span class="check-level level-info">사진 참고 안내</span><b>사진을 불러왔어요 · 상태 칩을 골라 주세요</b></div>';
+      intro = '<p class="check-result-intro">사진에서 대표 색감을 읽지 못했어요. 위 칩에서 눈으로 본 상태를 골라 주면 더 자세히 안내해 드려요.</p>';
+    }
+
+    const descHtml = entries.length
+      ? '<div class="check-block check-desc"><h4>이런 상태로 보여요</h4><ul>' +
+          entries.map(function (c) { return '<li><b>' + esc(c.title) + '</b><span>' + esc(c.desc) + '</span></li>'; }).join('') +
+        '</ul></div>'
+      : '';
+    const careHtml = care.length
+      ? '<div class="check-block check-care"><h4>🏠 ' + esc(cfg.careTitle) + '</h4><ul>' +
+          care.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') +
+        '</ul></div>'
+      : '';
+    const redHtml = '<div class="check-block check-red"><h4>🚨 ' + esc(cfg.redTitle) + '</h4><ul>' +
+        red.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') +
+      '</ul></div>';
+
+    return '<div class="check-result is-' + level + '" id="checkResult" role="region" aria-live="polite" aria-label="' + esc(cfg.resultAria) + '">' +
+        head + intro + descHtml + careHtml + redHtml + medWarnHtml() + colorLine +
+      '</div>';
+  }
+
+  function buildCheckSectionHtml(cfg, st) {
+    return '<section class="check-card" aria-labelledby="' + cfg.key + 'CheckTitle">' +
+        '<div class="check-head">' +
+          '<span class="check-head-ic" aria-hidden="true"><svg class="ic"><use href="#i-camera"></use></svg></span>' +
+          '<div class="check-head-txt"><h3 id="' + cfg.key + 'CheckTitle">' + esc(cfg.title) + '</h3><p>' + esc(cfg.sub) + '</p></div>' +
+        '</div>' +
+        checkPhotoHtml(cfg, st) +
+        medWarnHtml() +
+        checkChipsHtml(cfg, st) +
+        checkResultHtml(cfg, st) +
+        '<p class="check-privacy">올린 사진은 서버에 저장·전송되지 않고 이 화면에서만 확인해요.</p>' +
+      '</section>';
+  }
+
+  function resetCheckState() {
+    stoolCheck = { photo: null, color: null, chips: {} };
+    rashCheck = { photo: null, color: null, chips: {} };
+    diaperTab = 'log';
+    hospitalTab = 'log';
+  }
+
+  function scrollCheckResultIntoView() {
+    const a = $('#paneAction');
+    const r = $('#checkResult');
+    if (!a || !r) return;
+    const ar = a.getBoundingClientRect(), rr = r.getBoundingClientRect();
+    if (rr.top > ar.bottom - 80 || rr.bottom < ar.top + 20) {
+      a.scrollTop += (rr.top - ar.top) - 10;
+    }
+  }
+
+  async function prepareCheckPhoto(file, kind) {
+    if (!file) return;
+    if (file.type && file.type.indexOf('image/') !== 0) {
+      toast('이미지 파일만 올릴 수 있어요');
+      return;
+    }
+    const st = kind === 'stool' ? stoolCheck : rashCheck;
+    try {
+      const data = await resizeImageFile(file, 720, 0.82);
+      const color = await samplePhotoColor(data);
+      st.photo = data;
+      st.color = color;
+      const w = kind === 'stool' ? 'diaper' : 'hospital';
+      if (openWidget === w) {
+        renderPanel();
+        scrollCheckResultIntoView();
+      }
+      toast(kind === 'stool'
+        ? '대변 사진을 불러왔어요 · 색감과 상태를 함께 확인해 보세요'
+        : '피부 발진 사진을 불러왔어요 · 부위와 양상을 함께 골라 보세요');
+    } catch (err) {
+      toast('사진을 불러오지 못했어요 · 다른 사진으로 다시 시도해 주세요');
+    }
+  }
+
   /* ---------- Diaper action ---------- */
   function buildDiaperAction(stage, day, now) {
+    const tabs = checkTabsHtml('diaper', diaperTab, '📋 배변 기록', '📷 대변 사진 상태 점검');
+    if (diaperTab === 'photo') return tabs + buildCheckSectionHtml(STOOL_CHECK, stoolCheck);
     const logs = day.logs.filter(function (l) { return l.type === 'diaper_pee' || l.type === 'diaper_poop'; })
       .slice().sort(function (a, b) { return b.at - a.at; });
     const rows = logs.map(function (l) {
@@ -3527,7 +3971,7 @@
         right + '</li>';
     }).join('');
 
-    return '<div class="stat-row">' +
+    return tabs + '<div class="stat-row">' +
         '<div class="stat"><b>' + day.pee + '<small>회</small></b><span>오늘 소변</span></div>' +
         '<div class="stat"><b>' + day.poop + '<small>회</small></b><span>오늘 대변</span></div>' +
         '<div class="stat"><b>' + day.diaperTotal + '<small>회</small></b><span>오늘 전체</span></div>' +
@@ -3675,29 +4119,330 @@
       '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>새 재료는 3일 간격으로 하나씩! 발진·구토·설사가 있으면 바로 멈추고 소아과에 상담하세요.</span></div>';
   }
 
+  /* =========================================================
+     💊 해열제 투약 타이머 · 교차복용 · 케어 팁
+     ========================================================= */
+  const MED_CLASSES = [
+    { id: 'acetaminophen', short: '아세트아미노펜', label: '아세트아미노펜', brands: '타이레놀·챔프 빨강 등' },
+    { id: 'ibuprofen', short: '이부프로펜계', label: '이부프로펜·덱시부프로펜', brands: '부루펜·맥시부펜 등' }
+  ];
+  const MED_HOUR = 3600 * 1000;
+  const MED_SAME_MIN = 4 * MED_HOUR;   // 같은 성분 최소 간격
+  const MED_CROSS_MIN = 2 * MED_HOUR;  // 다른 계열 교차 최소 간격
+  const MED_CARE_NOTE = '정확한 용량과 진료는 소아과 의사가 가장 정확합니다.';
+
+  function medClassById(id) {
+    return MED_CLASSES.filter(function (c) { return c.id === id; })[0] || MED_CLASSES[0];
+  }
+  function getMedSelectedClass() {
+    return lsGet(ck(K.medClass)) === 'ibuprofen' ? 'ibuprofen' : 'acetaminophen';
+  }
+  function getMedDoses() {
+    const now = Date.now();
+    const out = { acetaminophen: 0, ibuprofen: 0 };
+    MED_CLASSES.forEach(function (c) {
+      const raw = lsGet(ck(K.medDosePrefix + c.id));
+      if (raw) {
+        try {
+          const o = JSON.parse(raw);
+          if (o && typeof o.at === 'number' && o.at <= now) out[c.id] = o.at;
+        } catch (e) { /* ignore */ }
+      }
+    });
+    if (!out.acetaminophen && !out.ibuprofen) {
+      const legacy = Number(lsGet(ck(K.medAt))) || 0;
+      if (legacy > 0 && legacy <= now) out.acetaminophen = legacy;
+    }
+    return out;
+  }
+  function getLastMed() {
+    const doses = getMedDoses();
+    let best = null;
+    MED_CLASSES.forEach(function (c) {
+      const at = doses[c.id];
+      if (at && (!best || at > best.at)) best = { classId: c.id, at: at };
+    });
+    return best;
+  }
+  function recordMedDose(classId, at) {
+    const cid = classId === 'ibuprofen' ? 'ibuprofen' : 'acetaminophen';
+    const ts = Math.min(Number(at) || Date.now(), Date.now());
+    lsSet(ck(K.medDosePrefix + cid), JSON.stringify({ at: ts }));
+    const last = getLastMed();
+    if (last) lsSet(ck(K.medAt), last.at);
+  }
+  function clearMedDoses() {
+    MED_CLASSES.forEach(function (c) { lsRemove(ck(K.medDosePrefix + c.id)); });
+    lsRemove(ck(K.medAt));
+  }
+  function medTimingInfo(now) {
+    const selId = getMedSelectedClass();
+    const sel = medClassById(selId);
+    const other = MED_CLASSES.filter(function (c) { return c.id !== selId; })[0];
+    const doses = getMedDoses();
+    const sameAt = doses[selId] || 0;
+    const otherAt = doses[other.id] || 0;
+    const sameNextAt = sameAt ? sameAt + MED_SAME_MIN : 0;
+    const crossNextAt = otherAt ? otherAt + MED_CROSS_MIN : 0;
+    return {
+      selId: selId, sel: sel, other: other, doses: doses, last: getLastMed(),
+      sameAt: sameAt, otherAt: otherAt,
+      sameNextAt: sameNextAt, crossNextAt: crossNextAt,
+      sameReady: !sameAt || now >= sameNextAt,
+      crossReady: !otherAt || now >= crossNextAt
+    };
+  }
+  function medAlertInfo(now) {
+    const last = getLastMed();
+    if (!last) return null;
+    const ms = now - last.at;
+    if (ms < MED_HOUR || ms >= MED_SAME_MIN) return null;
+    const cls = medClassById(last.classId);
+    if (ms < 2 * MED_HOUR) {
+      return { level: 1, at: last.at, cls: cls, text: '⏰ 투약 1시간 경과 — 체온을 재 보세요!', sub: cls.short + ' 투약 후 ' + fmtElapsed(ms) + ' 경과' };
+    }
+    return { level: 2, at: last.at, cls: cls, text: '⏰ 투약 2시간 경과 — 체온을 다시 재 보세요! 열이 계속 높으면 교차복용 가능 시점이에요', sub: cls.short + ' 투약 후 ' + fmtElapsed(ms) + ' 경과' };
+  }
+  function medAlertMarksLoad(at) {
+    try {
+      const raw = ssGet('bh_med_alert_marks');
+      const o = raw ? JSON.parse(raw) : null;
+      if (o && o.at === at) return { at: at, one: !!o.one, two: !!o.two };
+    } catch (e) { /* ignore */ }
+    return { at: at, one: false, two: false };
+  }
+  function medAlertMarksSave(m) { ssSet('bh_med_alert_marks', JSON.stringify(m)); }
+  function medNotifySupported() { return typeof window.Notification === 'function'; }
+  function medNotifyPermission() {
+    if (!medNotifySupported()) return 'unsupported';
+    return window.Notification.permission || 'default';
+  }
+  function fireMedAlert(text, tag) {
+    toast(text);
+    try {
+      if (medNotifySupported() && window.Notification.permission === 'granted') {
+        new window.Notification('쑥쑥이 · 해열제 타이머', { body: text, tag: tag });
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function checkMedAlerts(now) {
+    const info = medAlertInfo(now);
+    const banner = document.querySelector('#medAlertBanner');
+    if (banner) {
+      if (info) {
+        const t = banner.querySelector('[data-med-banner-text]');
+        const sub = banner.querySelector('[data-med-banner-sub]');
+        if (t && t.textContent !== info.text) t.textContent = info.text;
+        if (sub && sub.textContent !== info.sub) sub.textContent = info.sub;
+        banner.classList.toggle('is-level-2', info.level === 2);
+        banner.dataset.level = String(info.level);
+        banner.hidden = false;
+      } else {
+        banner.hidden = true;
+      }
+    }
+    if (!info) return;
+    const marks = medAlertMarksLoad(info.at);
+    if (info.level === 1) {
+      if (!marks.one) {
+        marks.one = true;
+        medAlertMarksSave(marks);
+        fireMedAlert('⏰ 투약 1시간 경과 — 체온을 재 보세요!', 'ssukssuki-med-1h');
+      }
+    } else if (info.level === 2) {
+      if (!marks.two) {
+        marks.one = true; marks.two = true;
+        medAlertMarksSave(marks);
+        fireMedAlert('⏰ 투약 2시간 경과 — 체온을 다시 재 보세요! 열이 계속 높으면 교차복용 가능 시점이에요', 'ssukssuki-med-2h');
+      }
+    }
+  }
+  function fmtMedElapsed(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    if (h > 0) return h + '시간 ' + pad2(m) + '분 ' + pad2(ss) + '초';
+    return m + '분 ' + pad2(ss) + '초';
+  }
+  function medTileBadge(now) {
+    const last = getLastMed();
+    if (!last) return null;
+    const ms = now - last.at;
+    if (ms < 0 || ms >= 6 * MED_HOUR) return null;
+    if (ms < MED_HOUR) return { text: '투약 ' + fmtElapsed(ms) + ' 경과', urgent: false };
+    if (ms < 2 * MED_HOUR) return { text: '투약 1h+ · 체온 체크', urgent: true };
+    if (ms < MED_SAME_MIN) return { text: '투약 2h+ · 교차복용 가능', urgent: true };
+    return { text: '투약 4h+ · 같은 계열 가능', urgent: false };
+  }
+  function medWhenLabel() {
+    if (medCustomAt) return fmtTime(medCustomAt) + ' 투약 기록';
+    if (medOffsetMin > 0) return medOffsetMin >= 60 ? Math.floor(medOffsetMin / 60) + '시간 전 투약 기록' : medOffsetMin + '분 전 투약 기록';
+    return '지금 투약';
+  }
+  function medWhenAt(now) {
+    if (medCustomAt) return medCustomAt;
+    return now - medOffsetMin * 60000;
+  }
+  let medNotifyAsked = false;
+  function requestMedNotify() {
+    if (medNotifyAsked) return;
+    if (!medNotifySupported()) { toast('이 브라우저에서는 알림을 쓸 수 없어요 · 화면 배너로 알려드릴게요'); return; }
+    medNotifyAsked = true;
+    let called = false;
+    const done = function (res) {
+      if (called) return;
+      called = true;
+      medNotifyAsked = false;
+      if (openWidget === 'hospital') renderPanel();
+      toast(res === 'granted' ? '알림을 켰어요 · 투약 1시간·2시간 경과 시 알려드릴게요' : '알림이 허용되지 않아 화면 배너로 알려드릴게요');
+    };
+    try {
+      const p = window.Notification.requestPermission(done);
+      if (p && typeof p.then === 'function') p.then(done);
+    } catch (e) { done('denied'); }
+  }
+
+  function medBannerHtml(now) {
+    const info = medAlertInfo(now);
+    return '<div class="med-banner' + (info && info.level === 2 ? ' is-level-2' : '') + '" id="medAlertBanner" role="alert"' + (info ? '' : ' hidden') + ' data-level="' + (info ? info.level : 0) + '">' +
+        '<span class="med-banner-ic" aria-hidden="true">⏰</span>' +
+        '<div class="med-banner-txt">' +
+          '<b data-med-banner-text>' + esc(info ? info.text : '') + '</b>' +
+          '<span data-med-banner-sub>' + esc(info ? info.sub : '') + '</span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function medNextTimeText(targetAt, now) {
+    if (!targetAt || now >= targetAt) return '지금 가능';
+    return fmtTime(targetAt) + ' 이후 · 약 ' + fmtElapsed(targetAt - now) + ' 후';
+  }
+
+  function buildMedCardHtml(now) {
+    const info = medTimingInfo(now);
+    const last = info.last;
+    const sel = info.sel;
+    const selId = info.selId;
+    let statusHtml;
+
+    if (last) {
+      const lcls = medClassById(last.classId);
+      const ms = Math.max(0, now - last.at);
+      statusHtml = '<div class="med-status is-active">' +
+          '<b><span class="med-class-tag tone-' + lcls.id + '">' + esc(lcls.short) + '</span> 투약 후 <span data-med-elapsed>' + fmtMedElapsed(ms) + '</span> 경과</b>' +
+          '<span>' + fmtTime(last.at) + ' 투약 · 같은 계열은 4~6시간 간격 · 1시간·2시간 경과 알림이 켜져 있어요</span>' +
+        '</div>' +
+        '<div class="med-progress" aria-hidden="true">' +
+          '<div class="med-progress-track"><span class="med-progress-fill" data-med-progress style="width:' + clamp(Math.round(ms / MED_SAME_MIN * 100), 0, 100) + '%"></span>' +
+            '<i class="med-progress-mark" style="left:25%">1h</i><i class="med-progress-mark" style="left:50%">2h</i><i class="med-progress-mark" style="left:100%">4h</i></div>' +
+        '</div>';
+    } else {
+      statusHtml = '<div class="med-status">' +
+          '<b>아직 투약 기록이 없어요</b>' +
+          '<span>계열을 고르고 아래 버튼을 누르면 경과 시간을 재고 1시간·2시간에 알려드려요</span>' +
+        '</div>';
+    }
+
+    const classBtns = MED_CLASSES.map(function (c) {
+      const on = c.id === selId;
+      return '<button type="button" class="med-class-btn tone-' + c.id + (on ? ' is-on' : '') + '" data-act="med-class" data-class="' + c.id + '" aria-pressed="' + on + '">' +
+          '<b>' + esc(c.label) + '</b><small>' + esc(c.brands) + '</small>' +
+        '</button>';
+    }).join('');
+
+    const whenChips = [0, 60, 120].map(function (m) {
+      const on = !medCustomAt && medOffsetMin === m;
+      const lb = m === 0 ? '방금 전' : (m / 60) + '시간 전';
+      return '<button type="button" class="med-when-chip" data-act="med-when" data-min="' + m + '" aria-pressed="' + on + '">' + lb + '</button>';
+    }).join('');
+    const customVal = medCustomAt ? fmtTime(medCustomAt) : '';
+
+    const sameTxt = info.sameAt
+      ? (info.sameReady ? '지금 가능 · ' + fmtTime(info.sameAt) + ' 투약 (4시간 경과)' : medNextTimeText(info.sameNextAt, now))
+      : '기록 없음 · 지금 가능';
+    const crossTxt = info.otherAt
+      ? (info.crossReady ? '지금 가능 · ' + fmtTime(info.otherAt) + ' 투약 (2시간 경과)' : medNextTimeText(info.crossNextAt, now))
+      : '기록 없음 · 지금 가능';
+
+    const nextHtml = '<div class="med-next" role="group" aria-label="다음 복용 가능 시점">' +
+        '<div class="med-next-row"><span class="med-next-k">같은 계열 · ' + esc(sel.short) + '</span><b class="' + (info.sameReady ? 'is-ready' : '') + '">' + esc(sameTxt) + '</b><small>같은 성분은 4~6시간 간격</small></div>' +
+        '<div class="med-next-row"><span class="med-next-k">다른 계열 · ' + esc(info.other.short) + '</span><b class="' + (info.crossReady ? 'is-ready' : '') + '">' + esc(crossTxt) + '</b><small>다른 계열은 최소 2시간 간격 교차복용</small></div>' +
+      '</div>';
+
+    const perm = medNotifyPermission();
+    let notifyHtml;
+    if (perm === 'granted') {
+      notifyHtml = '<p class="med-notify is-on">🔔 알림 켜짐 · 1시간·2시간 경과 시 브라우저 알림과 화면 배너로 알려드려요</p>';
+    } else if (perm === 'denied') {
+      notifyHtml = '<p class="med-notify is-off">🔕 브라우저 알림이 꺼져 있어 화면 배너로 알려드려요 · 브라우저 설정에서 알림을 허용할 수 있어요</p>';
+    } else if (perm === 'unsupported') {
+      notifyHtml = '<p class="med-notify is-off">화면 배너로 1시간·2시간 경과를 알려드려요</p>';
+    } else {
+      notifyHtml = '<div class="med-notify-row"><p class="med-notify">1시간·2시간 경과 알림을 브라우저 알림으로도 받아 보세요</p><button type="button" class="btn btn-sm btn-soft" data-act="med-notify-on">🔔 알림 허용</button></div>';
+    }
+
+    return '<div class="med-card" id="medCard">' +
+        '<div class="med-card-head"><b>💊 해열제 투약 타이머</b><span>같은 성분 4~6시간 · 교차 최소 2시간</span></div>' +
+        '<div class="med-class-row" role="group" aria-label="해열제 계열 선택">' + classBtns + '</div>' +
+        statusHtml +
+        nextHtml +
+        '<div class="med-when-block">' +
+          '<div class="med-when-label">투약 시각 <span>밀린 기록은 시간을 조정해 남겨 주세요</span></div>' +
+          '<div class="med-when-row" role="group" aria-label="투약 시각 빠르게 선택">' + whenChips +
+            '<label class="med-time-label" for="medTimeInput">직접 선택<input type="time" id="medTimeInput" value="' + esc(customVal) + '" aria-label="투약 시각 직접 선택"></label>' +
+          '</div>' +
+        '</div>' +
+        '<div class="med-actions">' +
+          '<button type="button" class="btn btn-primary btn-block" data-act="med-start">' + esc(medWhenLabel() + ' · ' + sel.short) + '</button>' +
+          (last ? '<button type="button" class="btn btn-sm btn-ghost" data-act="med-clear">투약 기록 지우기</button>' : '') +
+        '</div>' +
+        notifyHtml +
+      '</div>';
+  }
+
+  function medCareHtml() {
+    return '<div class="med-care" id="medCare">' +
+        '<div class="med-care-head"><b>🌡️ 해열제 교차복용 & 케어 팁</b></div>' +
+        '<div class="med-care-rule">' +
+          '<p><b>같은 성분</b>은 4~6시간 간격으로 · <b>다른 계열</b>(아세트아미노펜 ↔ 이부프로펜·덱시부프로펜)은 <b>최소 2시간 간격</b>으로 교차복용할 수 있어요.</p>' +
+          '<p>생후 6개월 미만 아기는 이부프로펜계 복용 전 꼭 소아과에 상담하세요.</p>' +
+        '</div>' +
+        '<div class="med-care-col">' +
+          '<div class="med-care-card is-down">' +
+            '<h4>🌤️ 열이 좀 내렸을 때</h4>' +
+            '<ul>' +
+              '<li>아이가 잠들었으면 억지로 깨워 추가 해열제를 먹이지 않아요.</li>' +
+              '<li>땀을 식힌 뒤 마른 옷으로 갈아입혀요.</li>' +
+              '<li>물을 조금씩 자주 먹여 수분을 보충해요.</li>' +
+              '<li>실내 22~24℃, 얇은 옷으로 덥지 않게 유지해요.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<div class="med-care-card is-up">' +
+            '<h4>🔥 열이 안 내릴 때</h4>' +
+            '<ul>' +
+              '<li>미온수 수건으로 목·겨드랑이·사타구니를 닦아 줘요. (찬물·알코올 금지)</li>' +
+              '<li>생후 3개월 미만은 38℃ 이상, 아이가 축 처지거나 호흡이 가쁘면 즉시 병원에 가요.</li>' +
+              '<li>같은 성분 4~6시간, 다른 계열은 최소 2시간 간격을 지켜 교차복용 여부를 확인해요.</li>' +
+            '</ul>' +
+            '<p class="med-care-warn"><strong>⚕️ 주의:</strong> ' + esc(MED_CARE_NOTE) + '</p>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function resetMedDraft() {
+    medOffsetMin = 0;
+    medCustomAt = null;
+  }
+
   /* ---------- Hospital action & guide ---------- */
   function buildHospitalAction(stage, day, now) {
+    const tabs = checkTabsHtml('hospital', hospitalTab, '🌡️ 체온·해열제 기록', '📷 피부 발진 사진 점검');
+    if (hospitalTab === 'photo') return tabs + buildCheckSectionHtml(RASH_CHECK, rashCheck);
     const t = getLastTemp(now);
     const st = tempStatus(t.value);
     const sv = clamp(sliderTemp == null ? t.value : sliderTemp, 35.5, 40);
-    const medAt = Number(lsGet(ck(K.medAt))) || 0;
-    let medHtml;
-    if (medAt && medAt <= now) {
-      const remain = medAt + 4 * 3600 * 1000 - now;
-      medHtml = '<div class="med-status">' +
-          '<b>투약 후 <span data-med-elapsed>' + fmtElapsed(now - medAt) + '</span> 경과</b>' +
-          '<span>' + (remain > 0 ? '다음 투약까지 약 ' + fmtElapsed(remain) + ' 남았어요 (4~6시간 간격)' : '4시간이 지났어요 · 같은 성분은 4~6시간 간격을 지켜요') + '</span>' +
-        '</div>' +
-        '<button type="button" class="btn btn-sm btn-ghost" data-act="med-clear">투약 기록 지우기</button>';
-    } else {
-      medHtml = '<div class="med-status">' +
-          '<b>아직 투약 기록이 없어요</b>' +
-          '<span>해열제를 먹였다면 눌러서 시간을 재 두세요</span>' +
-        '</div>' +
-        '<button type="button" class="btn btn-soft" data-act="med-start">해열제 투약 시작</button>';
-    }
     function presetPressed(v) { return (!t.base && Math.abs(t.value - v) < 0.05) ? 'true' : 'false'; }
-    return '<div class="temp-card">' +
+    return tabs + medBannerHtml(now) + '<div class="temp-card">' +
         '<div class="temp-now">' +
           '<span class="temp-val" id="tempVal">' + t.value.toFixed(1) + '<small>°C</small></span>' +
           '<span class="temp-status ' + st.cls + '">' + st.label + '</span>' +
@@ -3715,16 +4460,13 @@
       '<div class="voice-row">' +
         '<button type="button" class="btn btn-soft btn-block voice-btn" data-act="voice-open" aria-label="말로 기록 · 예: 체온 37.4"><svg class="ic" aria-hidden="true"><use href="#i-mic"></use></svg>말로 기록<span class="voice-btn-hint">“체온 37.4” 한마디면 끝</span></button>' +
       '</div>' +
-      '<div class="med-card">' +
-        '<div class="med-card-head"><b>해열제 타이머</b></div>' +
-        medHtml +
-      '</div>';
+      buildMedCardHtml(now) +
+      medCareHtml();
   }
 
   function buildHospitalGuide(stage, day, now) {
     const t = getLastTemp(now);
     const v = t.value;
-    const medAt = Number(lsGet(ck(K.medAt))) || 0;
     let cardCls = '', title = '체온·발열 대응', msg = '';
     const under3m = stage === 'newborn';
     if (v >= 38.0) {
@@ -3740,9 +4482,16 @@
     } else {
       msg = '지금 ' + v.toFixed(1) + '°C · 정상 체온이에요. 해열제는 보통 38.0°C 이상이거나 아이가 힘들어할 때 소아과 지시대로 먹여요. ' + (under3m ? '생후 3개월 미만은 38.0°C 이상이면 바로 진료받아야 해요.' : '해열제는 같은 성분 기준 4~6시간 간격을 지켜요.');
     }
-    const medMsg = medAt
-      ? '해열제 투약 후 ' + fmtElapsed(now - medAt) + ' 경과했어요. 같은 성분은 4~6시간 간격을 지켜요.'
-      : '해열제를 이미 먹였다면 위의 투약 시작을 눌러 시간을 재 두세요. 같은 성분은 4~6시간 간격!';
+    const medInfo = medTimingInfo(now);
+    let medMsg;
+    if (medInfo.last) {
+      const lc = medClassById(medInfo.last.classId);
+      medMsg = '마지막 투약 ' + lc.short + ' · ' + fmtTime(medInfo.last.at) + ' · ' + fmtElapsed(now - medInfo.last.at) + ' 경과. 지금 고른 ' + medInfo.sel.short + '은 같은 계열 ' +
+        (medInfo.sameReady ? '지금 가능' : fmtTime(medInfo.sameNextAt) + ' 이후') + ', 다른 계열 ' + medInfo.other.short + ' 교차는 ' +
+        (medInfo.crossReady ? '지금 가능' : fmtTime(medInfo.crossNextAt) + ' 이후') + '이에요. 같은 성분 4~6시간, 다른 계열 최소 2시간 간격을 지켜요.';
+    } else {
+      medMsg = '해열제를 이미 먹였다면 위의 투약 타이머에서 계열을 고르고 기록해 두세요. 같은 성분은 4~6시간, 다른 계열은 최소 2시간 간격이에요.';
+    }
 
     const oc = openClinics(now);
     const clinics = oc.list.map(function (x) {
@@ -5010,8 +5759,14 @@
     $('#panel').dataset.widget = w;
     syncPaneFocusUI();
     $('#panelCtx').textContent = getName() + ' · ' + st.ageLine;
-    $('#panelTitle').textContent = meta.title;
-    $('#paneHint').textContent = PANE_HINTS[w] || '탭하면 바로 저장';
+    let panelTitleText = meta.title;
+    if (w === 'diaper' && diaperTab === 'photo') panelTitleText = '대변 사진 상태 점검';
+    if (w === 'hospital' && hospitalTab === 'photo') panelTitleText = '피부 발진 사진 점검';
+    $('#panelTitle').textContent = panelTitleText;
+    let hintText = PANE_HINTS[w] || '탭하면 바로 저장';
+    if (w === 'diaper' && diaperTab === 'photo') hintText = '사진으로 상태 점검';
+    if (w === 'hospital' && hospitalTab === 'photo') hintText = '사진으로 상태 점검';
+    $('#paneHint').textContent = hintText;
     const aiTitleEl = $('#aiTitleText');
     if (aiTitleEl) aiTitleEl.textContent = w === 'sns' ? 'AI SNS 코치' : (w === 'sound' ? '수면 사운드 코치' : (w === 'community' ? '커뮤니티 가이드' : 'AI 코치'));
     $('#aiStageTag').textContent = w === 'sns' ? '캡션 · 수익화 연결' : (w === 'community' ? 'MZ맘 커뮤니티' : st.ageTag);
@@ -5093,6 +5848,8 @@
     commOpenPost = null;
     commCmtDraft = '';
     vaxFilter = 'upcoming';
+    diaperTab = 'log'; hospitalTab = 'log';
+    resetMedDraft();
     window.clearTimeout(snsFlashTimer);
     const panel = $('#panel');
     paneFocus = 'work';
@@ -5121,6 +5878,8 @@
     snsFlash = null;
     commOpenPost = null;
     commCmtDraft = '';
+    resetCheckState();
+    resetMedDraft();
     window.clearTimeout(snsFlashTimer);
     if (w) {
       const t = $('#board [data-widget="' + w + '"]');
@@ -5145,6 +5904,8 @@
     commOpenPost = null;
     commCmtDraft = '';
     vaxFilter = 'upcoming';
+    diaperTab = 'log'; hospitalTab = 'log';
+    resetMedDraft();
     window.clearTimeout(snsFlashTimer);
     renderPanel({ resetScroll: true });
     scrollSwitcherActive();
@@ -5369,9 +6130,12 @@
       if (el.dataset.track) sel += '[data-track="' + el.dataset.track + '"]';
       if (el.dataset.moment) sel += '[data-moment="' + el.dataset.moment + '"]';
       if (el.dataset.mode) sel += '[data-mode="' + el.dataset.mode + '"]';
-      if (el.dataset.min != null && el.dataset.act === 'sfx-timer') sel += '[data-min="' + el.dataset.min + '"]';
+      if (el.dataset.min != null && (el.dataset.act === 'sfx-timer' || el.dataset.act === 'med-when')) sel += '[data-min="' + el.dataset.min + '"]';
+      if (el.dataset.class) sel += '[data-class="' + el.dataset.class + '"]';
       if (el.dataset.post) sel += '[data-post="' + el.dataset.post + '"]';
       if (el.dataset.vax) sel += '[data-vax="' + el.dataset.vax + '"]';
+      if (el.dataset.scheck) sel += '[data-scheck="' + el.dataset.scheck + '"]';
+      if (el.dataset.rcheck) sel += '[data-rcheck="' + el.dataset.rcheck + '"]';
       return sel;
     }
     if (el.dataset.vaxDate) return '[data-vax-date="' + el.dataset.vaxDate + '"]';
@@ -6003,6 +6767,26 @@
         preparePhotoUpload(f);
         return;
       }
+      if (e.target && e.target.id === 'medTimeInput') {
+        const mt = /^(\d{2}):(\d{2})$/.exec(e.target.value || '');
+        if (mt) {
+          const nowT = Date.now();
+          let ts = todayAt(Number(mt[1]), Number(mt[2]), nowT);
+          if (ts > nowT + 5 * 60000) ts -= 24 * 3600 * 1000;
+          medCustomAt = ts;
+          medOffsetMin = 0;
+          renderPanel();
+          toast(fmtTime(ts) + '로 투약 시각을 맞췄어요 · 아래 기록 버튼을 눌러 주세요');
+        }
+        return;
+      }
+      if (e.target && (e.target.id === 'stoolPhotoInput' || e.target.id === 'rashPhotoInput')) {
+        const f = e.target.files && e.target.files[0];
+        const kind = e.target.id === 'stoolPhotoInput' ? 'stool' : 'rash';
+        e.target.value = '';
+        prepareCheckPhoto(f, kind);
+        return;
+      }
       if (e.target && e.target.dataset && e.target.dataset.vaxDate) {
         const vid = e.target.dataset.vaxDate;
         const dose = VAX_DOSES.find(function (x) { return x.id === vid; });
@@ -6028,6 +6812,37 @@
       let msg = null;
       let keepScroll = true;
 
+      if (act === 'diaper-tab' || act === 'hospital-tab') {
+        const nextTab = el.dataset.tab === 'photo' ? 'photo' : 'log';
+        if (act === 'diaper-tab') diaperTab = nextTab; else hospitalTab = nextTab;
+        renderPanel({ resetScroll: true });
+        const a0 = $('#paneAction'); if (a0) a0.scrollTop = 0;
+        restoreFocus('[data-act="' + act + '"][data-tab="' + nextTab + '"]');
+        return;
+      }
+      /* ---- 🩺 사진 상태 점검: 상태 칩 · 비우기 ---- */
+      if (act === 'stool-chip' || act === 'rash-chip') {
+        const isStool = act === 'stool-chip';
+        const stChk = isStool ? stoolCheck : rashCheck;
+        const cid = isStool ? el.dataset.scheck : el.dataset.rcheck;
+        if (!cid) return;
+        const hadResult = !!$('#checkResult');
+        if (stChk.chips[cid]) delete stChk.chips[cid]; else stChk.chips[cid] = 1;
+        const fselChk = focusSelectorFor(el);
+        renderPanel();
+        renderBoard();
+        restoreFocus(fselChk);
+        if (!hadResult) scrollCheckResultIntoView();
+        return;
+      }
+      if (act === 'stool-clear' || act === 'rash-clear') {
+        if (act === 'stool-clear') stoolCheck = { photo: null, color: null, chips: {} };
+        else rashCheck = { photo: null, color: null, chips: {} };
+        renderPanel({ resetScroll: true });
+        const a1 = $('#paneAction'); if (a1) a1.scrollTop = 0;
+        toast(act === 'stool-clear' ? '대변 사진과 선택을 비웠어요' : '피부 발진 사진과 선택을 비웠어요');
+        return;
+      }
       if (act === 'coparent-open') { openCoparentModal(); return; }
       if (act === 'voice-open') { openVoiceModal(openWidget); return; }
       if (act === 'night-on') { setNightMode(true); return; }
@@ -6183,6 +6998,17 @@
         keepScroll = false;
         setStage('solids');
         renderBoard();
+      } else if (act === 'med-class') {
+        const cid = el.dataset.class === 'ibuprofen' ? 'ibuprofen' : 'acetaminophen';
+        lsSet(ck(K.medClass), cid);
+        msg = medClassById(cid).short + ' 계열 선택 · 다음 가능 시점을 계산했어요';
+      } else if (act === 'med-when') {
+        medOffsetMin = Number(el.dataset.min) || 0;
+        medCustomAt = null;
+        msg = null;
+      } else if (act === 'med-notify-on') {
+        requestMedNotify();
+        return;
       } else if (act === 'temp-preset') {
         const v = Number(el.dataset.temp);
         sliderTemp = v;
@@ -6195,10 +7021,17 @@
         lsSet(ck(K.tempLast), JSON.stringify({ value: v, at: now }));
         msg = v.toFixed(1) + '°C를 기록했어요';
       } else if (act === 'med-start') {
-        lsSet(ck(K.medAt), now);
-        msg = '해열제 투약 시간을 기록했어요 · 타이머를 시작할게요';
+        const cid = getMedSelectedClass();
+        const cls = medClassById(cid);
+        const at = medWhenAt(now);
+        recordMedDose(cid, at);
+        resetMedDraft();
+        msg = at < now - 60000
+          ? fmtTime(at) + ' ' + cls.short + ' 투약을 기록했어요 · 지금 ' + fmtElapsed(now - at) + ' 경과'
+          : cls.short + ' 투약을 기록했어요 · 1시간·2시간 뒤 알려드릴게요';
       } else if (act === 'med-clear') {
-        lsRemove(ck(K.medAt));
+        clearMedDoses();
+        resetMedDraft();
         msg = '투약 기록을 지웠어요';
       } else if (act === 'book') {
         const cid = el.dataset.clinic;

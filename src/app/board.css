@@ -2687,6 +2687,200 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .cp-leave-row { margin-top: 12px; display: flex; justify-content: center; }
 .cp-demo-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 10px; font-weight: 800; }
 
+/* =========================================================================
+   🩺 사진 상태 점검 — 배변(대변) · 병원·체온(피부 발진)
+   ========================================================================= */
+.check-tabs {
+  display: flex; gap: 6px; margin: 0 0 12px; padding: 4px;
+  border-radius: 999px; background: var(--stone); border: 1px solid var(--line);
+}
+.check-tab {
+  flex: 1 1 0; min-height: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid transparent;
+  background: transparent; color: var(--ink-2); font-family: var(--font-sans);
+  font-size: 12.5px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25;
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  white-space: nowrap; cursor: pointer;
+}
+.check-tab.is-active { background: var(--surface); color: var(--ink); border-color: var(--line-2); box-shadow: var(--shadow-soft); }
+@media (max-width: 390px) {
+  .check-tab { font-size: 11.5px; padding: 0 6px; white-space: normal; }
+}
+
+.check-card {
+  padding: 14px; border-radius: 22px; border: 1px solid var(--line);
+  background: var(--surface); box-shadow: var(--shadow-soft); margin-bottom: 12px;
+}
+.check-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.check-head-ic {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 13px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--peach-soft); color: var(--peach-ink);
+}
+.check-head-ic .ic { width: 18px; height: 18px; }
+.check-head-txt h3 { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -.03em; line-height: 1.25; color: var(--ink); }
+.check-head-txt p { margin: 2px 0 0; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+
+.check-upload { flex-direction: column; gap: 2px; min-height: 62px; border-style: dashed; }
+.check-upload .ic { width: 20px; height: 20px; }
+.check-upload-hint { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+
+.check-photo { display: flex; gap: 10px; align-items: stretch; margin-bottom: 8px; }
+.check-photo-frame { flex: 0 0 92px; height: 92px; border-radius: 16px; overflow: hidden; background: var(--stone); border: 1px solid var(--line); }
+.check-photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.check-photo-info {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  padding: 8px 10px; border-radius: 16px; background: var(--canvas); border: 1px solid var(--line);
+}
+.check-swatch-row { display: flex; align-items: center; gap: 8px; }
+.check-swatch { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line-2); }
+.check-swatch-sm { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 5px; }
+.check-swatch-row b { display: block; font-size: 10.5px; font-weight: 800; color: var(--muted); letter-spacing: -.01em; }
+.check-swatch-row div span { display: block; font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.check-photo-note { margin: 0; font-size: 10px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+.check-photo-btns { display: flex; gap: 6px; margin-bottom: 10px; }
+.check-photo-btns .btn { flex: 1 1 0; cursor: pointer; }
+
+.med-warn {
+  margin: 0 0 10px; padding: 10px 12px; border-radius: 14px;
+  background: var(--warn-bg); color: var(--warn-ink); border: 1px solid rgba(106, 74, 8, .20);
+  font-size: 11.5px; line-height: 1.55; font-weight: 600; word-break: keep-all;
+}
+.med-warn p { margin: 0; }
+.med-warn strong { font-weight: 800; }
+:root[data-mode="dark"] .med-warn { border-color: rgba(241, 217, 159, .28); }
+
+.check-chips-block { margin-bottom: 10px; }
+.check-chips-label { margin: 0 1px 6px; font-size: 11.5px; font-weight: 800; color: var(--ink-2); letter-spacing: -.01em; }
+.check-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.check-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  min-height: 44px; padding: 0 13px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--canvas); color: var(--ink);
+  font-family: var(--font-sans); font-size: 12.5px; font-weight: 800; letter-spacing: -.02em;
+  transition: transform .12s ease, background .15s ease, color .15s ease; cursor: pointer;
+}
+.check-chip:active { transform: scale(.97); }
+.check-chip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.check-chip.level-alert { border-color: rgba(138, 36, 24, .35); }
+.check-chip.level-alert[aria-pressed="true"] { background: var(--danger-ink); border-color: var(--danger-ink); color: var(--canvas); }
+.check-chip-flag { font-size: 11px; }
+
+.check-result { margin-top: 12px; border-radius: 20px; border: 1px solid var(--line); background: var(--canvas); padding: 12px; }
+.check-result.is-ok { border-color: rgba(47, 90, 60, .32); }
+.check-result.is-warn { border-color: rgba(106, 74, 8, .36); }
+.check-result.is-alert { border-color: var(--danger-ink); box-shadow: 0 0 0 1px var(--danger-ink) inset; }
+.check-result-top { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.check-level { align-self: flex-start; display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; }
+.check-level.level-ok { background: var(--ok-soft); color: var(--ok-ink); }
+.check-level.level-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.check-level.level-alert { background: var(--danger-bg); color: var(--danger-ink); }
+.check-level.level-info { background: var(--stone); color: var(--ink-2); }
+.check-result-top b { font-size: 15px; font-weight: 800; letter-spacing: -.03em; line-height: 1.3; color: var(--ink); word-break: keep-all; }
+.check-result-intro { margin: 0 0 8px; font-size: 12px; font-weight: 600; line-height: 1.55; color: var(--ink-2); word-break: keep-all; }
+
+.check-block { margin-top: 8px; padding: 10px 11px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.check-block h4 { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.check-block ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.check-block li { position: relative; padding-left: 12px; font-size: 12px; line-height: 1.55; color: var(--ink-2); font-weight: 600; word-break: keep-all; }
+.check-block li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.check-desc li { padding-left: 0; }
+.check-desc li::before { display: none; }
+.check-desc li b { display: block; font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.check-desc li span { display: block; }
+.check-care { background: var(--stone); border-color: transparent; }
+.check-red { background: var(--danger-bg); border-color: transparent; color: var(--danger-ink); }
+.check-red h4 { color: var(--danger-ink); }
+.check-red li { color: var(--danger-ink); }
+.check-red li::before { background: var(--danger-ink); }
+.check-result .med-warn { margin: 10px 0 0; }
+.check-src { display: flex; align-items: center; margin: 8px 0 0; font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+.check-privacy { margin: 10px 0 0; font-size: 10px; line-height: 1.45; color: var(--muted); font-weight: 600; }
+
+/* =========================================================================
+   💊 해열제 투약 타이머 · 교차복용 · 케어 팁
+   ========================================================================= */
+.med-banner {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; padding: 12px 13px;
+  border-radius: 18px; background: var(--warn-bg); color: var(--warn-ink);
+  border: 1px solid rgba(106, 74, 8, .28);
+  box-shadow: 0 8px 18px -12px rgba(40, 30, 20, .45);
+}
+.med-banner[hidden] { display: none; }
+.med-banner.is-level-2 { background: var(--danger-bg); color: var(--danger-ink); border-color: var(--danger-ink); }
+.med-banner-ic { font-size: 19px; line-height: 1.15; }
+.med-banner-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.med-banner-txt b { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; line-height: 1.35; word-break: keep-all; }
+.med-banner-txt span { font-size: 11.5px; font-weight: 700; opacity: .85; }
+
+.med-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.med-card-head span { font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.med-class-row { display: flex; gap: 6px; margin: 10px 0 2px; }
+.med-class-btn {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  min-height: 52px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line-2);
+  background: var(--surface); color: var(--ink); font-family: var(--font-sans); cursor: pointer;
+}
+.med-class-btn b { font-size: 12px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; word-break: keep-all; }
+.med-class-btn small { font-size: 10px; font-weight: 600; color: var(--muted); line-height: 1.25; word-break: keep-all; }
+.med-class-btn.is-on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.med-class-btn.is-on small { color: var(--canvas); opacity: .78; }
+.med-class-btn.tone-ibuprofen.is-on { background: var(--sage); border-color: var(--sage); color: var(--on-sage); }
+.med-class-btn.tone-ibuprofen.is-on small { color: var(--on-sage); opacity: .85; }
+
+.med-class-tag { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; background: var(--peach-soft); color: var(--peach-ink); vertical-align: 1px; }
+.med-class-tag.tone-ibuprofen { background: var(--sage-soft); color: var(--sage-ink); }
+
+.med-progress { margin: -2px 0 10px; padding-bottom: 13px; }
+.med-progress-track { position: relative; height: 6px; border-radius: 999px; background: var(--stone); }
+.med-progress-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--sage), var(--peach)); transition: width .6s ease; }
+.med-progress-mark { position: absolute; top: 8px; transform: translateX(-50%); font-style: normal; font-size: 8.5px; font-weight: 800; color: var(--muted); }
+
+.med-next { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.med-next-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 10px; border-radius: 12px; background: var(--stone); }
+.med-next-k { font-size: 11px; font-weight: 800; color: var(--ink-2); }
+.med-next-row b { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.med-next-row b.is-ready { color: var(--ok-ink); }
+.med-next-row small { flex-basis: 100%; font-size: 10px; font-weight: 600; color: var(--muted); }
+
+.med-when-block { margin: 0 0 10px; }
+.med-when-label { margin-bottom: 5px; font-size: 11px; font-weight: 800; color: var(--ink-2); }
+.med-when-label span { font-weight: 600; color: var(--muted); font-size: 10.5px; }
+.med-when-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.med-when-chip { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 12px; font-weight: 800; cursor: pointer; }
+.med-when-chip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.med-time-label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px 0 10px; border-radius: 999px; border: 1px dashed var(--line-2); font-size: 11px; font-weight: 800; color: var(--ink-2); background: var(--surface); }
+.med-time-label input { border: 0; background: transparent; color: var(--ink); font-family: var(--font-sans); font-size: 12px; font-weight: 800; min-height: 32px; }
+.med-actions { display: flex; flex-direction: column; gap: 6px; }
+.med-notify-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.med-notify { margin: 8px 0 0; font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.45; }
+.med-notify.is-on { color: var(--ok-ink); font-weight: 700; }
+
+.med-care { margin-top: 10px; padding: 13px; border-radius: 22px; border: 1px solid var(--line); background: var(--canvas); }
+.med-care-head b { font-size: 13px; font-weight: 800; }
+.med-care-rule { margin: 8px 0 10px; padding: 10px 11px; border-radius: 14px; background: var(--sage-soft); color: var(--sage-ink); }
+.med-care-rule p { margin: 0 0 4px; font-size: 11.5px; line-height: 1.55; font-weight: 600; word-break: keep-all; }
+.med-care-rule p:last-child { margin-bottom: 0; }
+.med-care-rule b { font-weight: 800; }
+.med-care-col { display: flex; flex-direction: column; gap: 8px; }
+.med-care-card { padding: 11px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.med-care-card h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 800; letter-spacing: -.02em; }
+.med-care-card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.med-care-card li { position: relative; padding-left: 12px; font-size: 12px; line-height: 1.55; font-weight: 600; color: var(--ink-2); word-break: keep-all; }
+.med-care-card li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.med-care-card.is-up { background: var(--danger-bg); border-color: transparent; }
+.med-care-card.is-up h4, .med-care-card.is-up li { color: var(--danger-ink); }
+.med-care-card.is-up li::before { background: var(--danger-ink); }
+.med-care-warn { margin: 8px 0 0; padding: 8px 10px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); font-size: 11px; font-weight: 700; line-height: 1.5; }
+
+/* 홈 타일 투약 배지 */
+.w-med-badge {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 6px; border-radius: 999px; background: var(--mat-hi); color: var(--mat-fg);
+  font-size: 8.5px; font-weight: 800; letter-spacing: -.01em; line-height: 1.5;
+}
+.w-med-badge.is-urgent { background: var(--mat-accent); color: var(--mat-bg); }
+
 /* iOS standalone PWA: 상태바/노치 영역과 홈 인디케이터 여백 확보 */
 @supports (padding: max(0px)) {
   .app {

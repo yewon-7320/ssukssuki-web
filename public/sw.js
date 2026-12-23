@@ -1,5 +1,5 @@
 /* 쑥쑥이 PWA 서비스 워커 — 아이폰 홈화면 설치 · 오프라인 앱 쉘 · 사운드/이미지 런타임 캐시 */
-const VERSION = "ssukssuki-v1";
+const VERSION = "ssukssuki-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const AUDIO_CACHE = `${VERSION}-audio`;
