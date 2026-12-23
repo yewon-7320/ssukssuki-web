@@ -3008,11 +3008,10 @@
       if (e.target.closest('#tileModalClose') || e.target.closest('#tileModalDone')) { closeTileModal(); return; }
       const tg = e.target.closest('[data-tile-toggle]');
       if (tg) { toggleTile(tg.getAttribute('data-tile-toggle')); return; }
-      if (e.target.closest('[data-tile-all]')) {
-        saveHiddenTiles([]);
-        renderTileModal();
-        renderBoard();
-        toast('8개 폴더를 모두 켰어요');
+      const mv = e.target.closest('[data-tile-move]');
+      if (mv) { if (!mv.disabled) moveTile(mv.getAttribute('data-tile-key'), mv.getAttribute('data-tile-move')); return; }
+      if (e.target.closest('[data-tile-reset]') || e.target.closest('[data-tile-all]')) {
+        resetTiles();
       }
     });
     m.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeTileModal(); });
@@ -3024,18 +3023,53 @@
     const body = $('#tileModalBody');
     if (!body) return;
     const hidden = hiddenTiles();
-    const rows = ORDER.newborn.map(function (k) {
+    const heroKey = ORDER.newborn[0];
+    const movable = storedTileOrder();
+    const order = [heroKey].concat(movable);
+    const rows = order.map(function (k) {
       const on = hidden.indexOf(k) < 0;
-      return '<button type="button" class="tile-toggle' + (on ? ' is-on' : '') + '" data-tile-toggle="' + k + '" aria-pressed="' + on + '">' +
-          '<span class="tile-toggle-name">' + esc(tileLabel(k)) + '</span>' +
-          '<span class="tile-toggle-state">' + (on ? '보임' : '숨김') + '</span>' +
-          '<span class="tile-switch" aria-hidden="true"></span>' +
-        '</button>';
+      const isHero = k === heroKey;
+      const mi = movable.indexOf(k);
+      const canUp = !isHero && mi > 0;
+      const canDown = !isHero && mi >= 0 && mi < movable.length - 1;
+      return '<div class="tile-row' + (isHero ? ' is-pinned' : '') + '" data-tile-row="' + k + '">' +
+        '<div class="tile-toggle' + (on ? ' is-on' : '') + '">' +
+          '<button type="button" class="tile-toggle-btn" data-tile-toggle="' + k + '" aria-pressed="' + on + '" aria-label="' + esc(tileLabel(k) + (on ? ' 폴더 숨기기' : ' 폴더 켜기')) + '">' +
+            '<span class="tile-toggle-name">' + esc(tileLabel(k)) + (isHero ? '<span class="tile-pin">히어로</span>' : '') + '</span>' +
+            '<span class="tile-toggle-state">' + (on ? '보임' : '숨김') + '</span>' +
+            '<span class="tile-switch" aria-hidden="true"></span>' +
+          '</button>' +
+          '<button type="button" class="tile-move" data-tile-move="up" data-tile-key="' + k + '" aria-label="' + esc(tileLabel(k) + ' 위로 이동') + '"' + (canUp ? '' : ' disabled') + '>▲</button>' +
+          '<button type="button" class="tile-move" data-tile-move="down" data-tile-key="' + k + '" aria-label="' + esc(tileLabel(k) + ' 아래로 이동') + '"' + (canDown ? '' : ' disabled') + '>▼</button>' +
+        '</div>' +
+      '</div>';
     }).join('');
-    body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 골라요 · 최소 1개는 켜 둬요. 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
+    body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 고르고 <b>▲ ▼</b>로 순서를 바꿔요 · 수유·수면은 히어로 카드로 맨 위 고정 · 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
       '<div class="tile-toggle-list">' + rows + '</div>' +
-      '<div class="cf-actions"><button type="button" class="btn btn-soft" data-tile-all>전체 켜기</button>' +
+      '<div class="cf-actions"><button type="button" class="btn btn-soft" data-tile-reset>기본 순서 · 전체 켜기</button>' +
       '<button type="button" class="btn btn-primary" id="tileModalDone">완료</button></div>';
+  }
+  function moveTile(key, dir) {
+    const movable = storedTileOrder();
+    const i = movable.indexOf(key);
+    if (i < 0) return;
+    const j = dir === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= movable.length) return;
+    const tmp = movable[i]; movable[i] = movable[j]; movable[j] = tmp;
+    saveTileOrder(movable);
+    renderTileModal();
+    renderBoard();
+    toast(tileLabel(key) + (dir === 'up' ? ' 폴더를 위로 옮겼어요' : ' 폴더를 아래로 옮겼어요'));
+    // 같은 화살표 버튼에 포커스를 유지해 연속으로 순서를 바꿀 수 있게
+    const btn = document.querySelector('#tileModal [data-tile-move="' + dir + '"][data-tile-key="' + key + '"]');
+    if (btn && !btn.disabled) btn.focus({ preventScroll: true });
+  }
+  function resetTiles() {
+    saveHiddenTiles([]);
+    lsRemove(TILE_ORDER_LS_KEY);
+    renderTileModal();
+    renderBoard();
+    toast('기본 순서로 되돌리고 8개 폴더를 모두 켰어요');
   }
   function toggleTile(key) {
     const hidden = hiddenTiles();
@@ -3259,7 +3293,9 @@
     return 'mat-porcelain';
   }
 
-  /* ⚙️ 홈 폴더 설정 — 숨긴 타일은 홈 그리드에서 빠지고 남은 타일이 빈칸 없이 채워진다 */
+  /* ⚙️ 홈 폴더 설정 — 숨긴 타일은 홈 그리드에서 빠지고 남은 타일이 빈칸 없이 채워진다.
+     순서는 bh_tiles_order에 저장된 나머지 7개 타일 순서이고, 수유·수면은 항상 맨 위 히어로 카드로 고정된다(월령 단계별 히어로 포함). */
+  const TILE_ORDER_LS_KEY = 'bh_tiles_order';
   function hiddenTiles() {
     let arr = null;
     try { arr = JSON.parse(lsGet('bh_tiles_hidden') || '[]'); } catch (e) { arr = []; }
@@ -3267,9 +3303,34 @@
     return arr.filter(function (k) { return ORDER.newborn.indexOf(k) >= 0; });
   }
   function saveHiddenTiles(arr) { lsSet('bh_tiles_hidden', JSON.stringify(arr)); }
+  function defaultMovableOrder() { return ORDER.newborn.slice(1); }
+  function storedTileOrder() {
+    let arr = null;
+    try { arr = JSON.parse(lsGet(TILE_ORDER_LS_KEY) || 'null'); } catch (e) { arr = null; }
+    const base = defaultMovableOrder();
+    const out = [];
+    if (Array.isArray(arr)) {
+      arr.forEach(function (k) { if (base.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k); });
+    }
+    base.forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+    return out;
+  }
+  function saveTileOrder(arr) { lsSet(TILE_ORDER_LS_KEY, JSON.stringify(arr)); }
+  function fullTileOrder(stage) {
+    const hero = ORDER[stage][0];
+    const pinned = ORDER.newborn[0];
+    const rest = storedTileOrder().slice();
+    // 월령 단계 히어로(이유식·유아기는 food)가 맨 위로 오면, 저장된 순서에서 그 자리를 수유·수면이 이어받는다.
+    if (hero !== pinned) {
+      const hi = rest.indexOf(hero);
+      if (hi >= 0) rest[hi] = pinned; else rest.push(pinned);
+    }
+    ORDER[stage].forEach(function (k) { if (k !== hero && rest.indexOf(k) < 0) rest.push(k); });
+    return [hero].concat(rest.filter(function (k) { return k !== hero; }));
+  }
   function visibleOrder(stage) {
     const hidden = hiddenTiles();
-    const full = ORDER[stage];
+    const full = fullTileOrder(stage);
     let list = full.filter(function (k) { return hidden.indexOf(k) < 0; });
     if (!list.length) list = [full[0]];
     return list;
@@ -3284,10 +3345,13 @@
     } else {
       const n = rest.length;
       const r = n % 4;
-      if (r === 1) add(rest[n - 1], 'is-full');
+      if (n === 0) add(heroKey, 'is-solo');
+      else if (n === 1) add(rest[0], 'is-tall');
+      else if (r === 1) add(rest[n - 1], 'is-full');
       else if (r === 2) { add(rest[n - 2], 'is-wide'); add(rest[n - 1], 'is-wide'); }
       else if (r === 3) add(rest[n - 1], 'is-wide');
     }
+    if (visible.length === 1) add(visible[0], 'is-solo');
     return out;
   }
 
@@ -3303,6 +3367,7 @@
     board.dataset.stage = stage;
     board.classList.add('flow');
     board.classList.toggle('has-hero', hasHero);
+    board.classList.toggle('is-solo', order.length === 1);
     board.innerHTML = order.map(function (key, idx) {
       const w = WIDGETS[key];
       const isHero = key === heroKey;
@@ -6382,7 +6447,7 @@
     if (aiTitleEl) aiTitleEl.textContent = w === 'sns' ? 'AI SNS 코치' : (w === 'sound' ? '수면 사운드 코치' : (w === 'community' ? '커뮤니티 가이드' : 'AI 코치'));
     $('#aiStageTag').textContent = w === 'sns' ? '캡션 · 수익화 연결' : (w === 'community' ? 'MZ맘 커뮤니티' : st.ageTag);
 
-    $('#panelSwitch').innerHTML = ORDER[stage].map(function (key) {
+    $('#panelSwitch').innerHTML = fullTileOrder(stage).map(function (key) {
       const m = WIDGETS[key];
       const on = key === 'checkup' ? (w === 'vaccine' && vaxFolder === 'checkup')
         : (key === 'vaccine' ? (w === 'vaccine' && vaxFolder === 'vax') : key === w);

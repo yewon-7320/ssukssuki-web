@@ -2792,9 +2792,12 @@ html, body { overscroll-behavior: none; }
 .board.flow .widget.is-hero { grid-column: 1 / -1 !important; }
 .board.flow .widget.is-wide { grid-column: span 2 !important; }
 .board.flow .widget.is-full { grid-column: 1 / -1 !important; }
+.board.flow.has-hero.is-solo { grid-template-rows: minmax(0, 1fr); }
 @media (min-width: 900px) {
   .board.flow.has-hero { grid-template-rows: none; }
   .board.flow .widget.is-hero { grid-column: span 2 !important; grid-row: span 2 !important; }
+  .board.flow .widget.is-tall { grid-column: span 2 !important; grid-row: span 2 !important; }
+  .board.flow .widget.is-solo { grid-column: 1 / -1 !important; }
 }
 /* 성장컷 타일: D+일수 · 개월수는 컷 수 아래 줄에 깔끔하게 */
 .widget[data-widget="photo"] { padding-top: 10px; padding-bottom: 10px; }
@@ -2825,22 +2828,38 @@ html, body { overscroll-behavior: none; }
 @media (hover: hover) { .foot-tiles:hover { background: var(--stone); } }
 @media (min-width: 900px) { .foot-tiles { font-size: 12px; } }
 
-/* 폴더 설정 모달 */
+/* 폴더 설정 모달 — ON/OFF 토글 + ▲▼ 순서 이동 */
 .tile-modal-card .modal-body { display: flex; flex-direction: column; gap: 10px; }
 .tile-toggle-list { display: flex; flex-direction: column; gap: 6px; }
+.tile-row { display: flex; min-width: 0; }
 .tile-toggle {
-  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px;
+  display: flex; align-items: stretch; width: 100%; min-width: 0; min-height: 48px; padding: 0;
   border-radius: 14px; border: 1px solid var(--line); background: var(--canvas); color: var(--ink);
-  font-size: 13px; font-weight: 800; text-align: left; font-family: var(--font-sans);
+  font-size: 13px; font-weight: 800; text-align: left; font-family: var(--font-sans); overflow: hidden;
 }
-.tile-toggle-name { flex: 1; min-width: 0; }
-.tile-toggle-state { font-size: 11px; font-weight: 700; color: var(--muted); }
+.tile-toggle-btn {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 4px 0 12px;
+  border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer;
+  font-family: var(--font-sans);
+}
+.tile-toggle-btn:active { opacity: .72; }
+.tile-toggle-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-toggle-state { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--muted); }
+.tile-pin { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; background: var(--ink); color: var(--canvas); font-size: 9.5px; font-weight: 800; letter-spacing: -.01em; }
 .tile-toggle.is-on { border-color: var(--sage); background: var(--sage-soft); color: var(--sage-ink); }
 .tile-toggle.is-on .tile-toggle-state { color: var(--sage-ink); }
-.tile-switch { position: relative; flex: 0 0 auto; width: 40px; height: 24px; border-radius: 999px; background: var(--line-2); }
+.tile-switch { position: relative; flex: 0 0 auto; width: 40px; height: 24px; margin-right: 8px; border-radius: 999px; background: var(--line-2); }
 .tile-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: transform .15s ease; }
 .tile-toggle.is-on .tile-switch { background: var(--sage); }
 .tile-toggle.is-on .tile-switch::after { transform: translateX(16px); background: var(--on-sage); }
+.tile-move {
+  flex: 0 0 auto; width: 44px; min-height: 46px; display: grid; place-items: center; padding: 0;
+  border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  font-size: 13px; font-weight: 800; font-family: var(--font-sans); touch-action: manipulation; cursor: pointer;
+}
+.tile-move:active:not(:disabled) { background: var(--stone); }
+.tile-move:disabled { opacity: .22; cursor: default; }
+.tile-row.is-pinned .tile-move { opacity: .18; }
 
 /* 성장컷 앨범 — 바로 찍기 · 꾸미기 · 필터 */
 .photo-pick-row { display: flex; gap: 8px; margin-bottom: 10px; }
