@@ -136,6 +136,21 @@
     return stage === 'solids' ? '#생후6개월' : (stage === 'toddler' ? '#생후13개월' : '#생후42일');
   }
 
+  /* 생후 일수 → 개월수 (30일 = 1개월 · 30일 미만은 신생아)
+     예: 42일 → 1개월, 182일 → 6개월, 400일 → 13개월, 29일 → 신생아 */
+  function ageMonthsFromDays(days) {
+    const d = Number(days) || 0;
+    if (d < 30) return 0;
+    return Math.floor(d / 30);
+  }
+  function ageMonthsText(days) {
+    const m = ageMonthsFromDays(days);
+    return m < 1 ? '신생아' : m + '개월';
+  }
+  function ageDaysText(stage) { return '생후 ' + STAGES[stage].days + '일'; }
+  function ageLineText(stage) { return ageDaysText(stage) + ' · ' + ageMonthsText(STAGES[stage].days); }
+  function ageCtxText(stage) { return ageDaysText(stage) + ' (' + ageMonthsText(STAGES[stage].days) + ')'; }
+
   const WIDGETS = {
     feed: { name: '수유·수면', tone: 'sage', icon: 'i-bottle', title: '수유·수면 기록' },
     diaper: { name: '배변', tone: 'butter', icon: 'i-diaper', title: '배변·기저귀 기록' },
@@ -2472,7 +2487,7 @@
       return '<span class="ms-chip' + (m.status === 'today' ? ' is-today' : (m === ms.upcoming ? ' is-next' : '')) + '">' + esc(m.chip) + ' · ' + esc(st) + '</span>';
     }).join('');
     return '<div class="ms-card" id="milestoneCard" role="group" aria-label="기념일 동화 트리거">' +
-        '<div class="ms-head"><span class="ms-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>기념일 동화 · 퐁퐁이</span><span class="ms-dday">오늘 D+' + ms.d + '</span></div>' +
+        '<div class="ms-head"><span class="ms-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg>기념일 동화 · 퐁퐁이</span><span class="ms-dday">오늘 D+' + ms.d + ' · ' + esc(ageMonthsText(STAGES[stage].days)) + '</span></div>' +
         '<p class="ms-lead">' + lead + '</p>' +
         '<div class="ms-chips">' + chips + '</div>' +
         '<p class="ms-desc">' + esc(pongFlowLine()) + '<br>' + esc(fcName) + ' · ' + esc(pongAgeText(fc.stage)) + ' 지금 모습으로 사진 한 장이면 충분해요.</p>' +
@@ -2792,12 +2807,27 @@
       }).join('') +
       '<button type="button" class="child-add" id="childAddBtn" aria-label="아이 추가"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>아이 추가</button>';
     }
-    $('#ageLine').textContent = st.ageLine;
+    $('#ageLine').textContent = ageLineText(stage);
     $$('#stageSwitch button[data-stage]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.stage === stage));
     });
     document.title = name + ' 홈보드 · 쑥쑥이';
+    renderFooterCoparent();
     updateStatus();
+  }
+
+  /* 홈 푸터의 공동양육자 초대 버튼 — 가족 코드·연결 멤버 상태를 그대로 반영 */
+  function renderFooterCoparent() {
+    const btn = $('#footCoparent');
+    if (!btn) return;
+    const txt = cpBadgeText();
+    const label = btn.querySelector('.foot-coparent-txt');
+    if (label && label.textContent !== txt) label.textContent = txt;
+    btn.setAttribute('aria-label', '공동양육자 초대 열기 · ' + txt);
+    const connected = !!cloudFamily() || cpConnected().length > 0;
+    btn.classList.toggle('is-connected', connected);
+    const dot = btn.querySelector('.cp-dot');
+    if (dot) dot.hidden = !connected;
   }
 
   function updateStatus() {
@@ -2928,9 +2958,10 @@
     }
     // sns
     const dday = snsDDay(stage);
+    const ddayAge = ageMonthsText(STAGES[stage].days);
     return {
-      big: dday, unit: '카드', obj: 'story', photo: snsPhotoFor('ootd', stage).src,
-      aria: '#인스타스토리 · ' + dday + ' 카드 준비됨, 1-tap 카드 만들기'
+      big: dday, unit: '카드', age: ddayAge, obj: 'story', photo: snsPhotoFor('ootd', stage).src,
+      aria: '#인스타스토리 · ' + dday + ' (' + ddayAge + ') 카드 준비됨, 1-tap 카드 만들기'
     };
   }
 
@@ -2995,16 +3026,16 @@
           '</span>' +
           '<span class="vax-chips" aria-hidden="true">' + c.chips.map(function (t) { return '<span class="vax-chip">' + esc(t) + '</span>'; }).join('') + '</span>'
         : '';
+      const ageHtml = c.age ? '<span class="w-age">' + esc(c.age) + '</span>' : '';
       if (isHero) {
         return '<div class="widget objet ' + mat + ' is-hero" data-widget="' + key + '" data-hero="1" role="group" aria-label="' + esc(w.name + ' 위젯') + '">' +
           '<button type="button" class="w-hit" data-hero-open="1" aria-label="' + ariaLabel + '"></button>' +
           '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span>' +
             (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
-            '<button type="button" class="coparent-badge" data-coparent-open="1" aria-label="공동양육자 초대 열기 · ' + esc(cpBadgeText()) + '"><span class="cp-dot" aria-hidden="true"></span>' + esc(cpBadgeText()) + '</button>' +
           '</span>' +
           heroSubHtml(stage, day, now) +
           visual +
-          '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + '</span>' +
+          '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + ageHtml + '</span>' +
           gaugeHtml +
         '</div>';
       }
@@ -3014,7 +3045,7 @@
         '</span>' +
         subHtml +
         visual +
-        '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + '</span>' +
+        '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + ageHtml + '</span>' +
         gaugeHtml +
       '</button>';
     }).join('');
@@ -4530,7 +4561,8 @@
     let tag, tagCls, when;
     if (done) {
       tag = '완료'; tagCls = 'is-done';
-      when = (it.rec && it.rec.date ? vaxFmtDate(it.rec.date) + ' 접종' : '접종 완료');
+      const dotDate = it.rec && it.rec.date ? it.rec.date.replace(/-/g, '.') : '';
+      when = dotDate ? '접종 완료 · ' + dotDate : '접종 완료';
     } else if (it.state === 'due') {
       tag = '지금'; tagCls = 'is-due';
       when = vaxFmtDate(ymd(it.date)) + '까지 · 기한 D-' + it.left;
@@ -4553,7 +4585,7 @@
           '</span>' +
           '<span class="vax-cta">' + (done ? '완료 ✓' : '접종 완료') + '</span>' +
         '</button>' +
-        (done ? '<div class="vax-date-bar"><label class="vax-date-label" for="vaxd-' + d.id + '">접종일</label><input type="date" id="vaxd-' + d.id + '" class="vax-date-input" data-vax-date="' + d.id + '" value="' + esc((it.rec && it.rec.date) || ymd(now)) + '" max="' + ymd(now) + '"></div>' : '') +
+        (done ? '<div class="vax-date-bar"><label class="vax-date-label" for="vaxd-' + d.id + '">접종일</label><input type="date" id="vaxd-' + d.id + '" class="vax-date-input" data-vax-date="' + d.id + '" aria-label="' + esc(it.title + ' 접종일 선택') + '" value="' + esc((it.rec && it.rec.date) || ymd(now)) + '" max="' + ymd(now) + '"></div>' : '') +
       '</li>';
   }
 
@@ -4980,7 +5012,7 @@
   function snsCardHtml(stage, day, now, st) {
     const name = getName();
     const dday = snsDDay(stage);
-    const badge = st.dday ? '<span class="sns-dday">' + esc(dday) + '</span>' : '';
+    const badge = st.dday ? '<span class="sns-dday">' + esc(dday) + ' · ' + esc(ageMonthsText(STAGES[stage].days)) + '</span>' : '';
     const mark = st.mark ? '<span class="sns-mark"><svg class="ic" aria-hidden="true"><use href="#i-daisy"></use></svg>' + esc(name) + ' 홈보드</span>' : '';
     let inner = '';
     if (st.tpl === 'growth') {
@@ -5758,7 +5790,7 @@
 
     $('#panel').dataset.widget = w;
     syncPaneFocusUI();
-    $('#panelCtx').textContent = getName() + ' · ' + st.ageLine;
+    $('#panelCtx').textContent = getName() + ' · ' + ageCtxText(stage);
     let panelTitleText = meta.title;
     if (w === 'diaper' && diaperTab === 'photo') panelTitleText = '대변 사진 상태 점검';
     if (w === 'hospital' && hospitalTab === 'photo') panelTitleText = '피부 발진 사진 점검';
@@ -6643,6 +6675,11 @@
     });
 
     /* ---- Homeboard ---- */
+    const footEl = document.querySelector('.board-foot');
+    if (footEl) footEl.addEventListener('click', function (e) {
+      const cpBtn = e.target.closest('[data-coparent-open]');
+      if (cpBtn) { e.preventDefault(); openCoparentModal(); }
+    });
     $('#board').addEventListener('click', function (e) {
       const pongOpen = e.target.closest('[data-pong-open]');
       if (pongOpen) { e.preventDefault(); e.stopPropagation(); openPongModal(); return; }
@@ -6882,7 +6919,8 @@
           toast(dose.name + ' ' + dose.dose + ' 접종 완료를 해제했어요');
         } else {
           lsSet(key, JSON.stringify({ date: ymd(now), at: now }));
-          toast(dose.name + ' ' + dose.dose + ' 접종 완료! · ' + vaxFmtDate(ymd(now)) + ' 기록');
+          if (vaxFilter !== 'all') vaxFilter = 'done';
+          toast(dose.name + ' ' + dose.dose + ' 접종 완료! · ' + ymd(now).replace(/-/g, '.') + ' 기록');
         }
         renderPanel();
         renderBoard();

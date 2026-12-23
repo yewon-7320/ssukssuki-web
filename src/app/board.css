@@ -534,7 +534,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .child-add .ic { width: 15px; height: 15px; }
 .child-add:active { opacity: .7; }
 
-.age-line { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
+.age-line {
+  flex: 0 0 auto; display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: 999px;
+  background: var(--sage-soft); color: var(--sage-ink);
+  font-size: 14px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; white-space: nowrap;
+}
 
 .top-actions { grid-area: theme; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .icon-btn {
@@ -776,6 +781,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   color: var(--mat-fg); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .w-unit { font-size: 10.5px; font-weight: 700; letter-spacing: -.02em; color: var(--mat-mut); margin-left: 1px; white-space: nowrap; }
+.w-age { font-size: 10px; font-weight: 800; letter-spacing: -.01em; color: var(--mat-mut); line-height: 1.2; white-space: nowrap; }
 
 .widget.objet.is-hero { padding: 13px 16px 14px; border-radius: 26px; }
 .widget.objet.is-hero .w-name { font-size: 12.5px; }
@@ -879,6 +885,20 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   white-space: nowrap;
 }
 .feedback-link:active { opacity: .7; }
+.foot-coparent {
+  flex: 0 1 auto; min-width: 0;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; padding: 0 11px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2);
+  font-size: 11px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap;
+}
+.foot-coparent .ic { width: 14px; height: 14px; }
+.foot-coparent .cp-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: #3F8F5B; }
+.foot-coparent .cp-dot[hidden] { display: none; }
+.foot-coparent-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.foot-coparent:active { opacity: .7; }
+@media (hover: hover) { .foot-coparent:hover { background: var(--stone); } }
+@media (max-width: 899px) { .demo-note { display: none; } }
 
 /* =========================================================================
    Buttons
@@ -1752,9 +1772,11 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   .w-obj { right: 14px; top: 14px; bottom: 14px; border-radius: 18px; }
   .w-obj.is-story { top: auto; bottom: 16px; height: 82%; right: 16px; border-radius: 12px; }
   .w-obj.is-sfx { top: 14px; right: 14px; bottom: 14px; width: 46%; height: auto; border-radius: 18px; padding: 14px 12px; }
-  .widget[data-widget="sns"] .w-val { flex-direction: row; align-items: baseline; }
+  .widget[data-widget="sns"] .w-val { flex-direction: row; align-items: baseline; flex-wrap: wrap; }
   .widget[data-widget="sns"] .w-unit { margin-left: 4px; }
+  .widget[data-widget="sns"] .w-age { flex-basis: 100%; font-size: 11px; }
   .widget[data-widget="shopping"] .w-obj.is-look { max-width: 260px; }
+  .foot-coparent { font-size: 12px; }
   .widget[data-widget="hospital"], .widget[data-widget="vaccine"] { padding-bottom: 30px; }
   .w-obj-gauge { left: 18px; right: 18px; bottom: 15px; height: 4px; }
   .w-obj-gauge-dot { width: 10px; height: 10px; }
@@ -2539,7 +2561,7 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .vax-tag.is-done { background: var(--sage); color: var(--on-sage); }
 .vax-meta { font-size: 11.5px; line-height: 1.4; color: var(--muted); word-break: keep-all; }
 .vax-when { font-size: 11.5px; font-weight: 700; line-height: 1.4; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.vax-row.is-done .vax-when { color: var(--sage-ink); }
+.vax-row.is-done .vax-when { color: var(--sage-ink); font-size: 12.5px; font-weight: 800; }
 .vax-cta {
   flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px;
   border-radius: 999px; background: var(--stone); color: var(--ink-2); font-size: 11px; font-weight: 800; white-space: nowrap;
@@ -2547,7 +2569,7 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .vax-row.is-done .vax-cta { background: var(--sage); color: var(--on-sage); }
 .vax-row.is-due .vax-cta { background: var(--peach-soft); color: var(--peach-ink); }
 .vax-date-bar { display: flex; align-items: center; gap: 8px; padding: 0 12px 11px 46px; }
-.vax-date-label { font-size: 11.5px; font-weight: 700; color: var(--sage-ink); }
+.vax-date-label { font-size: 11.5px; font-weight: 700; color: var(--sage-ink); white-space: nowrap; }
 .vax-date-input {
   min-height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-2);
   background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
@@ -2613,8 +2635,9 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   .w-obj { right: 10px; top: 10px; bottom: 10px; border-radius: 14px; }
   .w-obj.is-story { top: auto; bottom: 10px; height: 62%; right: 10px; border-radius: 9px; }
   .w-obj.is-sfx { top: 10px; right: 10px; bottom: 10px; width: 46%; height: auto; border-radius: 14px; padding: 11px 10px; }
-  .widget[data-widget="sns"] .w-val { flex-direction: row; align-items: baseline; gap: 2px; }
+  .widget[data-widget="sns"] .w-val { flex-direction: row; align-items: baseline; gap: 2px; flex-wrap: wrap; }
   .widget[data-widget="sns"] .w-unit { margin-left: 0; }
+  .widget[data-widget="sns"] .w-age { flex-basis: 100%; font-size: 11px; }
   .w-obj-gauge { left: 14px; right: 14px; bottom: 11px; height: 4px; }
   .w-obj-gauge-dot { width: 10px; height: 10px; }
   .widget[data-widget="hospital"], .widget[data-widget="vaccine"] { padding-bottom: 20px; }
