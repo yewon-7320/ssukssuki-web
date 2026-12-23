@@ -73,7 +73,11 @@
     commCmtPrefix: 'bh_comm_cmt_',
     night: 'bh_night_mode',
     coparentPrefix: 'bh_coparent_',
-    vaxPrefix: 'bh_vax_'
+    vaxPrefix: 'bh_vax_',
+    feedHidden: 'bh_feed_hidden',
+    feedLast: 'bh_feed_last_',
+    dayHistory: 'bh_day_history',
+    devPrefix: 'bh_dev_'
   };
 
   const prefersReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -152,17 +156,17 @@
   function ageCtxText(stage) { return ageDaysText(stage) + ' (' + ageMonthsText(STAGES[stage].days) + ')'; }
 
   const WIDGETS = {
-    feed: { name: '수유·수면', tone: 'sage', icon: 'i-bottle', title: '수유·수면 기록' },
-    diaper: { name: '기저귀', tone: 'butter', icon: 'i-diaper', title: '기저귀 기록' },
-    food: { name: '이유식', tone: 'peach', icon: 'i-bowl', title: '오늘의 이유식' },
-    hospital: { name: '병원·체온', tone: 'sky', icon: 'i-thermo', title: '체온·해열제 기록' },
+    feed: { name: '수유·수면', tone: 'sage', icon: 'ci-feed', title: '수유·수면 기록' },
+    diaper: { name: '기저귀', tone: 'butter', icon: 'ci-diaper', title: '기저귀 기록' },
+    food: { name: '이유식', tone: 'peach', icon: 'ci-food', title: '오늘의 이유식' },
+    hospital: { name: '병원·체온', tone: 'sky', icon: 'ci-hospital', title: '체온·해열제 기록' },
     shopping: { name: '트렌드 픽', tone: 'rose', icon: 'i-bag', title: '요즘 엄마 픽 · 트렌드 쇼핑' },
-    photo: { name: '성장컷', tone: 'plum', icon: 'i-camera', title: '오늘의 무드 · 성장컷' },
+    photo: { name: '성장컷', tone: 'plum', icon: 'ci-photo', title: '오늘의 무드 · 성장컷' },
     sns: { name: 'SNS 스튜디오', tone: 'plum', icon: 'i-share', title: 'SNS 스튜디오' },
-    sound: { name: '사운드 & 동화', tone: 'sky', icon: 'i-sound', title: '사운드 & 동화' },
+    sound: { name: '사운드 & 동화', tone: 'sky', icon: 'ci-sound', title: '사운드 & 동화' },
     community: { name: '엄마 커뮤니티', tone: 'rose', icon: 'i-chat', title: '엄마 커뮤니티' },
-    vaccine: { name: '필수예방접종', tone: 'sage', icon: 'i-syringe', title: '필수 국가예방접종' },
-    checkup: { name: '영유아·치아검진', tone: 'sage', icon: 'i-shield', title: '영유아 건강검진 · 구강검진' }
+    vaccine: { name: '필수예방접종', tone: 'sage', icon: 'ci-vaccine', title: '필수 국가예방접종' },
+    checkup: { name: '영유아·치아검진', tone: 'sage', icon: 'ci-checkup', title: '영유아 건강검진 · 구강검진' }
   };
 
   /* Widget priority by baby stage — 8 핵심 육아 타일 */
@@ -1446,6 +1450,7 @@
     return '<div class="coach-shell">' +
         coachTopHtml() +
         '<div class="coach-scroll" id="coachScroll">' +
+          babyMomentHtml(stage) +
           '<div class="coach-live" id="coachLive"' + (searching ? '' : ' hidden') + '>' + liveHtml + '</div>' +
           '<div class="coach-tabpane" id="coachPaneChat" role="tabpanel" aria-labelledby="coachTabChat" data-tab-pane="chat"' + (chatHidden ? ' hidden' : '') + '>' +
             coachChatPaneHtml(widget, stage, day, now) +
@@ -1684,6 +1689,10 @@
   let voiceModal = null;     // { context, listening, text, error, rec }
   let cpFlash = '';
   let cpFlashTimer = null;
+  /* ---------- 🍼 수유·수면 버튼 맞춤 · 직접 입력 · 발달 도장 state ---------- */
+  let feedFitOpen = false;
+  let feedDraft = null;       // { ml, breast, pump, sleepMin, sleepStart }
+  let devStampFx = null;      // 방금 찍은 발달 도장 key (pop 애니메이션 한 번만)
   /* ---------- 💬 AI 코치 state ---------- */
   let coachTab = (ssGet('bh_coach_tab') === 'kb') ? 'kb' : 'chat';
   let coachCat = 'all';
@@ -1878,6 +1887,8 @@
     const poopLogs = logs.filter(function (l) { return l.type === 'diaper_poop'; });
     const diaperLogs = logs.filter(function (l) { return l.type === 'diaper_pee' || l.type === 'diaper_poop'; });
     const sleepLogs = logs.filter(function (l) { return l.type === 'sleep' && l.end; });
+    const pumpLogs = logs.filter(function (l) { return l.type === 'pump'; });
+    const pumpMl = pumpLogs.reduce(function (s, l) { return s + (Number(l.amount) || 0); }, 0);
     const dayStart = startOfToday(now);
     let sleepMs = 0;
     sleepLogs.forEach(function (l) {
@@ -1885,7 +1896,7 @@
     });
     const sleepStart = Number(lsGet(ck(K.sleepStart))) || 0;
     const sleeping = sleepStart > 0 && sleepStart <= now;
-    return {
+    const dayObj = {
       stage: stage, now: now, logs: logs,
       totalMl: totalMl, breastCount: breast.length,
       lastMilk: lastMilk, sleepMin: Math.round(sleepMs / 60000),
@@ -1893,8 +1904,121 @@
       pee: peeLogs.length, poop: poopLogs.length,
       diaperTotal: peeLogs.length + poopLogs.length,
       lastDiaper: diaperLogs.length ? Math.max.apply(null, diaperLogs.map(function (l) { return l.at; })) : null,
-      lastPoop: poopLogs.length ? poopLogs[poopLogs.length - 1].at : null
+      lastPoop: poopLogs.length ? poopLogs[poopLogs.length - 1].at : null,
+      lastSleepEnd: sleepLogs.length ? Math.max.apply(null, sleepLogs.map(function (l) { return l.end; })) : null,
+      pumpMl: pumpMl, pumpCount: pumpLogs.length
     };
+    recordDayHistory(stage, dayObj, now);
+    return dayObj;
+  }
+
+  /* ---------- 🍼 수유·수면 — 버튼 맞춤 · 직접 입력 · 어제 대비 · 경과 표시 helpers ---------- */
+  const FEED_BTN_DEFS = [
+    { key: 'formula', label: '분유' },
+    { key: 'breast', label: '모유' },
+    { key: 'pump', label: '유축' },
+    { key: 'sleep', label: '수면' },
+    { key: 'pee', label: '소변' },
+    { key: 'poop', label: '대변' }
+  ];
+  function feedHidden() {
+    let arr = null;
+    try { arr = JSON.parse(lsGet(ck(K.feedHidden)) || '[]'); } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    return arr.filter(function (k) { return FEED_BTN_DEFS.some(function (d) { return d.key === k; }); });
+  }
+  function saveFeedHidden(arr) { lsSet(ck(K.feedHidden), JSON.stringify(arr)); }
+  function feedLastDefaults() { return { ml: 120, breast: 15, pump: 80, sleepMin: 60, sleepStart: '' }; }
+  function feedLastGet(field) {
+    const raw = lsGet(ck(K.feedLast + field));
+    if (field === 'sleepStart') return raw || '';
+    const n = raw != null ? Number(raw) : NaN;
+    const def = feedLastDefaults();
+    return (isFinite(n) && n > 0) ? n : def[field];
+  }
+  function feedLastSet(field, value) { lsSet(ck(K.feedLast + field), value); }
+  function feedDraftState() {
+    if (!feedDraft) feedDraft = { ml: feedLastGet('ml'), breast: feedLastGet('breast'), pump: feedLastGet('pump'), sleepMin: feedLastGet('sleepMin'), sleepStart: feedLastGet('sleepStart') };
+    return feedDraft;
+  }
+
+  /* 어제 같은 기준 대비 — 오늘까지의 하루 합계를 날짜별로 저장해 두고 어제 값을 비교한다.
+     저장된 어제 기록이 없으면(첫 사용·예시 상태) 월령별 예시 기준으로 비교 예시를 보여준다. */
+  const YDAY_DEMO = {
+    newborn: { ml: 430, sleepMin: 350 },
+    solids: { ml: 560, sleepMin: 420 },
+    toddler: { ml: 540, sleepMin: 510 }
+  };
+  function dayHistoryGet() {
+    let h = null;
+    try { h = JSON.parse(lsGet(ck(K.dayHistory)) || '{}'); } catch (e) { h = null; }
+    if (!h || typeof h !== 'object' || Array.isArray(h)) h = {};
+    return h;
+  }
+  function recordDayHistory(stage, day, now) {
+    const today = ymd(now);
+    const hist = dayHistoryGet();
+    const cur = hist[today] || {};
+    if (cur.ml === day.totalMl && cur.breast === day.breastCount && cur.sleepMin === day.sleepMin && cur.pumpMl === day.pumpMl && cur.diaper === day.diaperTotal) return;
+    hist[today] = { ml: day.totalMl, breast: day.breastCount, pumpMl: day.pumpMl, sleepMin: day.sleepMin, diaper: day.diaperTotal };
+    const keys = Object.keys(hist).sort();
+    while (keys.length > 14) { delete hist[keys.shift()]; }
+    lsSet(ck(K.dayHistory), JSON.stringify(hist));
+  }
+  function yesterdayCompare(stage, day, now) {
+    const hist = dayHistoryGet();
+    const yKey = ymd(startOfToday(now) - 43200000);
+    const saved = hist[yKey];
+    const y = (saved && typeof saved === 'object') ? saved : YDAY_DEMO[stage];
+    return {
+      demo: !(saved && typeof saved === 'object'),
+      mlDiff: day.totalMl - (Number(y.ml) || 0),
+      sleepDiff: day.sleepMin - (Number(y.sleepMin) || 0)
+    };
+  }
+  function fmtSignedMl(d) { return d ? ((d > 0 ? '+' : '-') + Math.abs(d) + 'ml') : '그대로'; }
+  function fmtSignedMinutes(d) { return d ? ((d > 0 ? '+' : '-') + fmtDur(Math.abs(d))) : '그대로'; }
+  function ydayDiffClass(d) { return d > 0 ? 'is-up' : (d < 0 ? 'is-down' : 'is-flat'); }
+  function yesterdayPillHtml(stage, day, now) {
+    const yd = yesterdayCompare(stage, day, now);
+    const same = yd.mlDiff === 0 && yd.sleepDiff === 0;
+    return '<div class="yday-pill" role="status" aria-label="어제 같은 기준 대비 한 줄 비교">' +
+        '<span class="yday-ic" aria-hidden="true">📊</span>' +
+        '<span class="yday-txt">' +
+          (same ? '<b>어제와 같은 하루예요</b> · 오늘도 잘하고 있어요'
+                : '어제보다 수유 <em class="yday-em ' + ydayDiffClass(yd.mlDiff) + '">' + esc(fmtSignedMl(yd.mlDiff)) + '</em> · 수면 <em class="yday-em ' + ydayDiffClass(yd.sleepDiff) + '">' + esc(fmtSignedMinutes(yd.sleepDiff)) + '</em>') +
+        '</span>' +
+        '<span class="yday-tag" title="' + (yd.demo ? '어제 기록이 아직 없어 예시 기준으로 비교했어요' : '어제 저장된 기록과 비교했어요') + '">' + (yd.demo ? '예시 기준' : '어제 기록') + '</span>' +
+      '</div>';
+  }
+
+  /* 마지막 경과 시간 — 공동양육자 인수인계용 */
+  function fmtAgoShort(ms) {
+    const m = Math.max(0, Math.floor(ms / 60000));
+    if (m < 1) return '방금';
+    if (m < 60) return m + '분 전';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + '시간 전';
+    return Math.floor(h / 24) + '일 전';
+  }
+  function fmtElapsedAgo(ms) { return ms < 60000 ? '방금' : fmtElapsed(ms) + ' 전'; }
+  function elapsedChipText(kind, day, now) {
+    if (kind === 'diaper-short' || kind === 'diaper') {
+      if (day.lastDiaper == null) return kind === 'diaper-short' ? '기록 전' : '오늘 기록 없음';
+      return kind === 'diaper-short' ? fmtAgoShort(now - day.lastDiaper) : fmtElapsedAgo(now - day.lastDiaper);
+    }
+    if (kind === 'sleep') {
+      if (day.sleeping) return '자는 중 · ' + (now - day.sleepStart < 60000 ? '방금' : fmtElapsed(now - day.sleepStart) + '째');
+      return day.lastSleepEnd != null ? fmtElapsedAgo(now - day.lastSleepEnd) : '오늘 기록 없음';
+    }
+    if (kind === 'feed-long') return day.lastMilk != null ? fmtElapsedAgo(now - day.lastMilk) : '오늘 기록 없음';
+    return '';
+  }
+  function lastStripHtml(day, now) {
+    return '<div class="last-strip" role="status" aria-label="마지막 기록 경과 시간">' +
+        '<span class="last-chip is-diaper">💧 마지막 기저귀 <b data-elapsed="diaper-long">' + esc(elapsedChipText('diaper', day, now)) + '</b></span>' +
+        '<span class="last-chip is-sleep">🌙 마지막 수면 <b data-elapsed="sleep-long">' + esc(elapsedChipText('sleep', day, now)) + '</b></span>' +
+      '</div>';
   }
 
   function statusText(day, now) {
@@ -3103,6 +3227,11 @@
     const txt = statusText(day, now);
     const el = $('#statusText');
     if (el && el.textContent !== txt) el.textContent = txt;
+    const setAllText = function (sel, val) { $$(sel).forEach(function (n) { if (n.textContent !== val) n.textContent = val; }); };
+    setAllText('[data-elapsed="diaper-short"]', elapsedChipText('diaper-short', day, now));
+    setAllText('[data-elapsed="diaper-long"]', elapsedChipText('diaper', day, now));
+    setAllText('[data-elapsed="sleep-long"]', elapsedChipText('sleep', day, now));
+    setAllText('[data-elapsed="feed-long"]', elapsedChipText('feed-long', day, now));
 
     if (openWidget === 'feed' && day.sleeping) {
       $$('[data-sleep-elapsed]').forEach(function (n) { n.textContent = fmtTimer(now - day.sleepStart); });
@@ -3152,8 +3281,8 @@
       const pct = clamp(Math.round(pace / 700 * 100), 0, 100);
       const feedMedBadge = medHeroBadge(now);
       return {
-        big: big, unit: '', icon: 'i-bottle',
-        ring: isHero ? { pct: pct, icon: 'i-bottle' } : null,
+        big: big, unit: '', icon: 'ci-feed',
+        ring: isHero ? { pct: pct, icon: 'ci-feed' } : null,
         medBadge: feedMedBadge,
         pill: day.totalMl > 0 ? '분유 ' + day.totalMl + 'ml' : '첫 수유 전',
         aria: (day.lastMilk != null ? '마지막 수유 ' + fmtElapsed(now - day.lastMilk) + ' 전' : '오늘 첫 수유 전') +
@@ -3164,7 +3293,8 @@
       return {
         big: String(day.diaperTotal), unit: '회', icon: 'i-diaper',
         pill: '소변 ' + day.pee + ' · 대변 ' + day.poop,
-        aria: '오늘 기저귀 ' + day.diaperTotal + '회, 소변 ' + day.pee + '회, 대변 ' + day.poop + '회'
+        aria: '오늘 기저귀 ' + day.diaperTotal + '회, 소변 ' + day.pee + '회, 대변 ' + day.poop + '회' +
+          (day.lastDiaper != null ? ', 마지막 기저귀 ' + fmtElapsed(now - day.lastDiaper) + ' 전' : '')
       };
     }
     if (key === 'food') {
@@ -3172,14 +3302,14 @@
         const done = FOODS.filter(function (f) { return isFoodDone(f.id); }).length;
         const next = FOODS.find(function (f) { return !isFoodDone(f.id); });
         return {
-          big: done + '/3', unit: '끼', icon: 'i-bowl',
-          ring: isHero ? { pct: Math.round(done / 3 * 100), icon: 'i-bowl' } : null,
+          big: done + '/3', unit: '끼', icon: 'ci-food',
+          ring: isHero ? { pct: Math.round(done / 3 * 100), icon: 'ci-food' } : null,
           pill: next ? '다음 · ' + next.name : '오늘 모두 완료',
           aria: '오늘 이유식 ' + done + '끼 완료' + (next ? ', 다음 ' + next.name : ', 모두 완료')
         };
       }
       const left = STAGES.solids.days - STAGES.newborn.days;
-      return { big: 'D-' + left, unit: '', icon: 'i-bowl', pill: '6개월부터', aria: '이유식까지 D-' + left + ', 6개월부터 시작해요' };
+      return { big: 'D-' + left, unit: '', icon: 'ci-food', pill: '6개월부터', aria: '이유식까지 D-' + left + ', 6개월부터 시작해요' };
     }
     if (key === 'hospital') {
       const t = getLastTemp(now);
@@ -3271,13 +3401,13 @@
         '<circle class="ring-track" cx="36" cy="36" r="30"></circle>' +
         '<circle class="ring-fill" cx="36" cy="36" r="30" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"></circle>' +
       '</svg>' +
-      (ring.icon ? '<svg class="ic w-ring-ic" aria-hidden="true"><use href="#' + ring.icon + '"></use></svg>' : '') +
+      (ring.icon ? '<svg class="ci-ic w-ring-ic" aria-hidden="true"><use href="#' + ring.icon + '"></use></svg>' : '') +
     '</span>';
   }
 
   const TILE_BADGE_ICONS = {
-    feed: 'i-bottle', diaper: 'i-diaper', food: 'i-bowl', hospital: 'i-thermo', vaccine: 'i-syringe',
-    checkup: 'i-shield', photo: 'i-camera', sound: 'i-sound', shopping: 'i-bag', sns: 'i-share', community: 'i-chat'
+    feed: 'ci-feed', diaper: 'ci-diaper', food: 'ci-food', hospital: 'ci-hospital', vaccine: 'ci-vaccine',
+    checkup: 'ci-checkup', photo: 'ci-photo', sound: 'ci-sound', shopping: 'i-bag', sns: 'i-share', community: 'i-chat'
   };
 
   function tileMaterial(key, stage, isHero) {
@@ -3384,7 +3514,7 @@
         visual = ringHtml(c.ring);
       }
       const badgeIcon = TILE_BADGE_ICONS[key] || c.icon || 'i-daisy';
-      const badgeHtml = '<span class="w-badge" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#' + badgeIcon + '"></use></svg></span>';
+      const badgeHtml = '<span class="w-badge" aria-hidden="true"><svg class="ci-ic w-badge-ic" aria-hidden="true"><use href="#' + badgeIcon + '"></use></svg></span>';
       const subHtml = (c.sub && c.sub.length)
         ? '<span class="w-sub vax-sub" aria-hidden="true">' +
             '<span class="vax-sub-long">' + c.sub.map(function (line, i) {
@@ -3414,6 +3544,7 @@
       }
       return '<button type="button" class="widget objet ' + mat + (c.sfxPlaying ? ' is-playing' : '') + extraCls + '" data-widget="' + key + '" aria-label="' + ariaLabel + '">' +
         '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span>' +
+          (key === 'diaper' ? '<span class="w-elapsed" data-elapsed="diaper-short" aria-hidden="true">' + esc(day.lastDiaper != null ? fmtAgoShort(now - day.lastDiaper) : '기록 전') + '</span>' : '') +
           (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
         '</span>' +
         subHtml +
@@ -3840,12 +3971,16 @@
   /* ---------- Feed action ---------- */
   function buildFeedAction(stage, day, now) {
     const running = day.sleeping;
-    const items = day.logs.filter(function (l) { return l.type === 'formula' || l.type === 'breast' || l.type === 'sleep'; })
+    const hid = feedHidden();
+    const draft = feedDraftState();
+    const shown = function (k) { return hid.indexOf(k) < 0; };
+    const items = day.logs.filter(function (l) { return l.type === 'formula' || l.type === 'breast' || l.type === 'pump' || l.type === 'sleep'; })
       .slice().sort(function (a, b) { return b.at - a.at; });
     const rows = items.map(function (l) {
       let ic = 'i-bottle', cls = '', label = '', note = '';
       if (l.type === 'formula') { label = '분유 ' + (l.amount || 0) + 'ml'; note = l.note || ''; }
       else if (l.type === 'breast') { ic = 'i-heart'; cls = ' is-heart'; label = '모유 수유' + (l.mins ? ' · ' + l.mins + '분' : ''); note = l.note || ''; }
+      else if (l.type === 'pump') { ic = 'i-bottle'; label = '유축 ' + (l.amount || 0) + 'ml'; note = l.note || ''; }
       else { ic = 'i-moon'; cls = ' is-moon'; label = '수면 · ' + fmtDur(Math.max(1, (l.end - l.at) / 60000)); note = fmtTime(l.at) + ' ~ ' + fmtTime(l.end); }
       const sub = l.base ? (note ? note + ' · 기본 예시 기록' : '기본 예시 기록') : (l.voice ? (note ? note + ' · 말로 기록' : '말로 기록') : (note ? note + ' · 내가 기록' : '내가 기록'));
       const right = l.base
@@ -3858,21 +3993,74 @@
         right + '</li>';
     }).join('');
 
+    const btns = [];
+    if (shown('formula')) btns.push('<button type="button" class="btn btn-primary btn-xl span2" data-act="log-formula"><svg class="ic" aria-hidden="true"><use href="#i-bottle"></use></svg>분유 +120ml</button>');
+    if (shown('breast')) btns.push('<button type="button" class="btn btn-soft" data-act="log-breast"><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg>모유 기록</button>');
+    if (shown('pump')) btns.push('<button type="button" class="btn btn-soft" data-act="log-pump"><svg class="ic" aria-hidden="true"><use href="#i-bottle"></use></svg>유축 +80ml</button>');
+    if (shown('sleep')) btns.push('<button type="button" class="btn ' + (running ? 'btn-running' : 'btn-soft') + '" data-act="toggle-sleep"><svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg>' +
+      (running ? '수면 종료 · <span data-sleep-elapsed>' + fmtTimer(now - day.sleepStart) + '</span>' : '수면 시작') + '</button>');
+    if (shown('pee')) btns.push('<button type="button" class="btn btn-soft" data-act="log-pee"><svg class="ic" aria-hidden="true"><use href="#i-droplet"></use></svg>소변</button>');
+    if (shown('poop')) btns.push('<button type="button" class="btn btn-soft" data-act="log-poop"><svg class="ic" aria-hidden="true"><use href="#i-diaper"></use></svg>대변</button>');
+
+    const fitChips = FEED_BTN_DEFS.map(function (d) {
+      const on = shown(d.key);
+      return '<button type="button" class="fit-chip" data-act="feed-fit-key" data-key="' + d.key + '" aria-pressed="' + on + '">' + esc(d.label) + '</button>';
+    }).join('');
+    const hiddenNames = FEED_BTN_DEFS.filter(function (d) { return !shown(d.key); }).map(function (d) { return d.label; });
+    const fitSummary = hiddenNames.length ? '숨김: ' + hiddenNames.join(' · ') : '6개 버튼 모두 보여요';
+
+    const directRows = [];
+    if (shown('formula')) directRows.push(
+      '<div class="direct-row" data-direct-row="formula">' +
+        '<span class="direct-label">분유</span>' +
+        '<span class="direct-field"><input class="direct-input" id="feedMlInput" data-feed-field="ml" type="number" inputmode="numeric" min="10" max="400" step="5" value="' + esc(draft.ml) + '" aria-label="분유 양 ml"><span class="direct-unit">ml</span></span>' +
+        '<button type="button" class="btn btn-primary btn-sm direct-btn" data-act="log-formula-direct">기록</button>' +
+      '</div>');
+    if (shown('breast')) directRows.push(
+      '<div class="direct-row" data-direct-row="breast">' +
+        '<span class="direct-label">모유</span>' +
+        '<span class="direct-field"><input class="direct-input" id="feedBreastInput" data-feed-field="breast" type="number" inputmode="numeric" min="1" max="120" step="1" value="' + esc(draft.breast) + '" aria-label="모유 수유 시간 분"><span class="direct-unit">분</span></span>' +
+        '<button type="button" class="btn btn-primary btn-sm direct-btn" data-act="log-breast-direct">기록</button>' +
+      '</div>');
+    if (shown('pump')) directRows.push(
+      '<div class="direct-row" data-direct-row="pump">' +
+        '<span class="direct-label">유축</span>' +
+        '<span class="direct-field"><input class="direct-input" id="feedPumpInput" data-feed-field="pump" type="number" inputmode="numeric" min="10" max="300" step="5" value="' + esc(draft.pump) + '" aria-label="유축 양 ml"><span class="direct-unit">ml</span></span>' +
+        '<button type="button" class="btn btn-primary btn-sm direct-btn" data-act="log-pump-direct">기록</button>' +
+      '</div>');
+    if (shown('sleep')) directRows.push(
+      '<div class="direct-row" data-direct-row="sleep">' +
+        '<span class="direct-label">수면</span>' +
+        '<span class="direct-field"><input class="direct-input" id="feedSleepMinInput" data-feed-field="sleepMin" type="number" inputmode="numeric" min="5" max="720" step="5" value="' + esc(draft.sleepMin) + '" aria-label="수면 시간 분"><span class="direct-unit">분</span></span>' +
+        '<input class="direct-time" id="feedSleepStart" data-feed-field="sleepStart" type="time" value="' + esc(draft.sleepStart) + '" aria-label="잠든 시각 · 비우면 지금부터">' +
+        '<button type="button" class="btn btn-primary btn-sm direct-btn" data-act="log-sleep-direct">기록</button>' +
+      '</div>');
+
     return '<div class="stat-row">' +
         '<div class="stat"><b>' + day.totalMl + '<small>ml</small></b><span>오늘 분유</span></div>' +
         '<div class="stat"><b>' + day.breastCount + '<small>회</small></b><span>모유</span></div>' +
         '<div class="stat"><b>' + fmtDur(day.sleepMin) + '</b><span>오늘 수면</span></div>' +
       '</div>' +
+      yesterdayPillHtml(stage, day, now) +
+      lastStripHtml(day, now) +
       '<div class="voice-row">' +
         '<button type="button" class="btn btn-soft btn-block voice-btn" data-act="voice-open" aria-label="말로 기록 · 예: 분유 140ml"><svg class="ic" aria-hidden="true"><use href="#i-mic"></use></svg>말로 기록<span class="voice-btn-hint">“분유 140ml” 한마디면 끝</span></button>' +
       '</div>' +
-      '<div class="action-grid">' +
-        '<button type="button" class="btn btn-primary btn-xl span2" data-act="log-formula"><svg class="ic" aria-hidden="true"><use href="#i-bottle"></use></svg>분유 +120ml</button>' +
-        '<button type="button" class="btn btn-soft" data-act="log-breast"><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg>모유 기록</button>' +
-        '<button type="button" class="btn ' + (running ? 'btn-running' : 'btn-soft') + '" data-act="toggle-sleep"><svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg>' +
-          (running ? '수면 종료 · <span data-sleep-elapsed>' + fmtTimer(now - day.sleepStart) + '</span>' : '수면 시작') + '</button>' +
-        '<button type="button" class="btn btn-soft" data-act="log-pee"><svg class="ic" aria-hidden="true"><use href="#i-droplet"></use></svg>소변</button>' +
-        '<button type="button" class="btn btn-soft" data-act="log-poop"><svg class="ic" aria-hidden="true"><use href="#i-diaper"></use></svg>대변</button>' +
+      '<div class="fit-bar">' +
+        '<button type="button" class="fit-btn' + (feedFitOpen ? ' is-open' : '') + '" data-act="feed-fit-toggle" aria-expanded="' + feedFitOpen + '" aria-controls="feedFitPanel">⚙️ 버튼 맞춤</button>' +
+        '<span class="fit-summary">' + esc(fitSummary) + '</span>' +
+      '</div>' +
+      (feedFitOpen
+        ? '<div class="fit-panel" id="feedFitPanel" role="group" aria-label="수유·수면 기록 버튼 맞춤">' +
+            '<p class="fit-head">안 쓰는 버튼은 꺼 두면 기록 화면이 깔끔해져요 · 설정은 이 기기에 저장돼요</p>' +
+            '<div class="fit-chips">' + fitChips + '</div>' +
+            '<div class="fit-actions"><button type="button" class="btn btn-soft btn-sm" data-act="feed-fit-all">모두 보이기</button><button type="button" class="btn btn-primary btn-sm" data-act="feed-fit-done">맞춤 완료</button></div>' +
+          '</div>'
+        : '') +
+      '<div class="action-grid">' + (btns.length ? btns.join('') : '<p class="empty span2">보이는 버튼이 없어요 · ⚙️ 버튼 맞춤에서 다시 켜 주세요</p>') + '</div>' +
+      '<div class="direct-card">' +
+        '<div class="direct-head"><b>✏️ 직접 입력</b><span>' + (day.pumpCount > 0 ? '오늘 유축 ' + day.pumpMl + 'ml · ' + day.pumpCount + '회' : '원하는 양·시간을 숫자로 적어 기록해요') + '</span></div>' +
+        (directRows.length ? directRows.join('') : '<p class="fine">직접 입력할 버튼이 숨겨져 있어요 · ⚙️ 버튼 맞춤에서 켜 주세요</p>') +
       '</div>' +
       '<h3 class="sect-title">오늘 기록 <span>' + items.length + '개 · 새 기록은 맨 위에</span></h3>' +
       (rows ? '<ul class="timeline">' + rows + '</ul>' : '<p class="empty">아직 오늘 기록이 없어요. 위 버튼을 눌러 첫 기록을 남겨 보세요.</p>');
@@ -4378,6 +4566,7 @@
         '<div class="stat"><b>' + day.poop + '<small>회</small></b><span>오늘 대변</span></div>' +
         '<div class="stat"><b>' + day.diaperTotal + '<small>회</small></b><span>오늘 전체</span></div>' +
       '</div>' +
+      lastStripHtml(day, now) +
       '<div class="note-pick"><span>대변 상태를 골라 두면 다음 대변 기록에 함께 남아요</span>' +
         '<div class="chip-row">' + ['묽음', '보통', '단단'].map(function (n) {
           return '<button type="button" class="mini-chip" data-act="stool-note" data-note="' + n + '" aria-pressed="' + (pendingStoolNote === n) + '">' + n + '</button>';
@@ -5183,13 +5372,38 @@
       { domain: '사회성', items: ['손짓·몸짓으로 원하는 걸 표현해요', '다른 아이에게 관심을 보여요'] }
     ]
   };
+  const BABY_MOMENTS = {
+    newborn: '눈을 맞추고 옹알이가 시작되는 시기예요 · 오늘 스킨십 놀이 5분!',
+    solids: '뒤집고 기어 다니며 이유식에 관심을 보이는 시기예요 · 오늘 까꿍 놀이 5분!',
+    toddler: '걸음마와 첫 단어가 쑥쑥 자라는 시기예요 · 오늘 바깥 산책 10분!'
+  };
+  function babyMomentHtml(stage) {
+    const days = STAGES[stage].days;
+    return '<section class="moment-card" aria-label="지금 우리 아기 다정한 요약">' +
+        '<span class="moment-sprout" aria-hidden="true">🌱</span>' +
+        '<div class="moment-txt">' +
+          '<b>생후 ' + days + '일 지금 우리 아기는</b>' +
+          '<p>' + esc(BABY_MOMENTS[stage] || BABY_MOMENTS.newborn) + '</p>' +
+        '</div>' +
+      '</section>';
+  }
+  function devItemKey(stage, gi, ii) { return stage + '_' + gi + '_' + ii; }
   function devCheckHtml(stage) {
     const dev = DEV_CHECK[stage] || DEV_CHECK.newborn;
-    return '<h3 class="sect-title">' + esc(getName()) + ' 월령 발달 체크 <span>' + esc(STAGES[stage].ageLine) + ' · ' + esc(ageMonthsText(STAGES[stage].days)) + ' 자동 강조</span></h3>' +
+    let total = 0, done = 0;
+    dev.forEach(function (g, gi) { g.items.forEach(function (t, ii) { total++; if (lsGet(ck(K.devPrefix + devItemKey(stage, gi, ii))) === '1') done++; }); });
+    return '<h3 class="sect-title">' + esc(getName()) + ' 월령 발달 체크 <span>도장 ' + done + '/' + total + ' · 눌러서 완료 도장</span></h3>' +
       '<div class="dev-check" role="list" aria-label="월령별 발달 상태 체크">' +
-      dev.map(function (g) {
+      dev.map(function (g, gi) {
         return '<div class="dev-row is-current" role="listitem"><span class="dev-domain">' + esc(g.domain) + '</span>' +
-            '<ul class="dev-items">' + g.items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+            '<ul class="dev-items">' + g.items.map(function (t, ii) {
+              const key = devItemKey(stage, gi, ii);
+              const on = lsGet(ck(K.devPrefix + key)) === '1';
+              return '<li><button type="button" class="dev-item' + (on ? ' is-stamped' : '') + (devStampFx === key ? ' is-fresh' : '') + '" data-act="dev-stamp" data-dev="' + key + '" aria-pressed="' + on + '">' +
+                  '<span class="dev-txt">' + esc(t) + '</span>' +
+                  '<span class="dev-stamp" aria-hidden="true">짱!</span>' +
+                '</button></li>';
+            }).join('') + '</ul></div>';
       }).join('') +
       '</div>' +
       '<p class="fine">발달은 아이마다 속도가 달라요 · 체크는 참고용이고, 걱정되는 점은 영유아 검진에서 꼭 상담해 주세요.</p>';
@@ -5220,6 +5434,7 @@
         '</div>';
     }
     return checkupSubTabsHtml() + paneStart +
+      babyMomentHtml(stage) +
       checkupSummaryCardHtml(s) +
       devCheckHtml(stage) +
       '<h3 class="sect-title">영유아 건강검진 <span>1~8차 · 완료 ' + doneN + '/' + items.length + '</span></h3>' +
@@ -6452,7 +6667,7 @@
       const on = key === 'checkup' ? (w === 'vaccine' && vaxFolder === 'checkup')
         : (key === 'vaccine' ? (w === 'vaccine' && vaxFolder === 'vax') : key === w);
       return '<button type="button" class="sw-pill tone-' + m.tone + (on ? ' is-active' : '') + '" data-switch="' + key + '" aria-pressed="' + on + '">' +
-        '<svg class="ic" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
+        '<svg class="ci-ic sw-pill-ic" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
     }).join('');
 
     const a = $('#paneAction'), g = $('#paneGuideBody');
@@ -6460,6 +6675,7 @@
     const oldSc = coachScrollEl();
     const sg = opts.resetScroll ? 0 : (oldSc ? oldSc.scrollTop : g.scrollTop);
     a.innerHTML = ACTION_BUILDERS[w](stage, day, now);
+    devStampFx = null;
     g.classList.add('is-coach');
     g.innerHTML = coachGuideHtml(w, stage, day, now);
     if (w === 'hospital') {
@@ -6528,6 +6744,7 @@
     commCmtDraft = '';
     vaxFilter = 'upcoming';
     diaperTab = 'log'; hospitalTab = 'log';
+    feedFitOpen = false; devStampFx = null;
     resetMedDraft();
     window.clearTimeout(snsFlashTimer);
     const panel = $('#panel');
@@ -6554,6 +6771,7 @@
     activeQ = null;
     teaserOpen = false;
     sliderTemp = null;
+    feedFitOpen = false; devStampFx = null;
     snsFlash = null;
     commOpenPost = null;
     commCmtDraft = '';
@@ -6588,6 +6806,7 @@
     commCmtDraft = '';
     vaxFilter = 'upcoming';
     diaperTab = 'log'; hospitalTab = 'log';
+    feedFitOpen = false; devStampFx = null;
     resetMedDraft();
     window.clearTimeout(snsFlashTimer);
     renderPanel({ resetScroll: true });
@@ -7518,6 +7737,15 @@
       }
     });
 
+    /* ---- Panel typing: 직접 입력 값 초안 유지 ---- */
+    $('#panel').addEventListener('input', function (e) {
+      const t = e.target;
+      const f = t && t.getAttribute ? t.getAttribute('data-feed-field') : null;
+      if (!f) return;
+      const d = feedDraftState();
+      d[f] = t.value;
+    });
+
     /* ---- Panel action delegation ---- */
     $('#panel').addEventListener('click', function (e) {
       const el = e.target.closest('[data-act]');
@@ -7725,12 +7953,94 @@
         return;
       }
 
+      /* ---- 🍼 수유·수면 버튼 맞춤 · 💮 발달 도장 ---- */
+      if (act === 'feed-fit-toggle') {
+        feedFitOpen = !feedFitOpen;
+        renderPanel();
+        restoreFocus('[data-act="feed-fit-toggle"]');
+        return;
+      }
+      if (act === 'feed-fit-done') {
+        feedFitOpen = false;
+        renderPanel();
+        restoreFocus('[data-act="feed-fit-toggle"]');
+        return;
+      }
+      if (act === 'feed-fit-all') {
+        saveFeedHidden([]);
+        renderPanel();
+        restoreFocus('[data-act="feed-fit-all"]');
+        toast('기록 버튼 6개를 모두 보여요');
+        return;
+      }
+      if (act === 'feed-fit-key') {
+        const fkey = el.dataset.key;
+        const curH = feedHidden();
+        const wasHidden = curH.indexOf(fkey) >= 0;
+        saveFeedHidden(wasHidden ? curH.filter(function (k) { return k !== fkey; }) : curH.concat([fkey]));
+        renderPanel();
+        restoreFocus('[data-act="feed-fit-key"][data-key="' + fkey + '"]');
+        const fdef = FEED_BTN_DEFS.find(function (d) { return d.key === fkey; });
+        toast((fdef ? fdef.label : fkey) + ' 버튼을 ' + (wasHidden ? '다시 보여요' : '숨겼어요'));
+        return;
+      }
+      if (act === 'dev-stamp') {
+        const dkey = el.dataset.dev;
+        const dk = ck(K.devPrefix + dkey);
+        if (lsGet(dk) === '1') { lsRemove(dk); toast('도장을 지웠어요'); }
+        else { lsSet(dk, '1'); devStampFx = dkey; toast('발달 도장을 찍었어요 · 짱!'); }
+        renderPanel();
+        restoreFocus('[data-act="dev-stamp"][data-dev="' + dkey + '"]');
+        return;
+      }
+
       if (act === 'log-formula') {
         addLog('formula', { amount: 120 });
         msg = '분유 120ml를 기록했어요';
       } else if (act === 'log-breast') {
         addLog('breast', { mins: 15 });
         msg = '모유 수유를 기록했어요 · 15분';
+      } else if (act === 'log-pump') {
+        addLog('pump', { amount: 80 });
+        msg = '유축 80ml를 기록했어요';
+      } else if (act === 'log-formula-direct') {
+        const mlv = parseFloat((document.getElementById('feedMlInput') || {}).value);
+        if (!isFinite(mlv) || mlv < 10 || mlv > 400) { toast('분유 양은 10~400ml 사이로 입력해 주세요'); return; }
+        const ml = Math.round(mlv);
+        feedDraftState().ml = ml; feedLastSet('ml', ml);
+        addLog('formula', { amount: ml });
+        msg = '분유 ' + ml + 'ml를 기록했어요';
+      } else if (act === 'log-breast-direct') {
+        const bv = parseFloat((document.getElementById('feedBreastInput') || {}).value);
+        if (!isFinite(bv) || bv < 1 || bv > 120) { toast('모유 수유 시간은 1~120분 사이로 입력해 주세요'); return; }
+        const mins = Math.round(bv);
+        feedDraftState().breast = mins; feedLastSet('breast', mins);
+        addLog('breast', { mins: mins });
+        msg = '모유 수유 ' + mins + '분을 기록했어요';
+      } else if (act === 'log-pump-direct') {
+        const pv = parseFloat((document.getElementById('feedPumpInput') || {}).value);
+        if (!isFinite(pv) || pv < 10 || pv > 300) { toast('유축 양은 10~300ml 사이로 입력해 주세요'); return; }
+        const pml = Math.round(pv);
+        feedDraftState().pump = pml; feedLastSet('pump', pml);
+        addLog('pump', { amount: pml });
+        msg = '유축 ' + pml + 'ml를 기록했어요';
+      } else if (act === 'log-sleep-direct') {
+        const sv = parseFloat((document.getElementById('feedSleepMinInput') || {}).value);
+        if (!isFinite(sv) || sv < 5 || sv > 720) { toast('수면 시간은 5~720분 사이로 입력해 주세요'); return; }
+        const smins = Math.round(sv);
+        const startRaw = String(((document.getElementById('feedSleepStart') || {}).value) || '').trim();
+        let at = now - smins * 60000;
+        if (/^\d{2}:\d{2}$/.test(startRaw)) {
+          const hm = startRaw.split(':');
+          at = todayAt(Number(hm[0]), Number(hm[1]), now);
+          if (at >= now) { toast('잠든 시각은 지금보다 빨라야 해요'); return; }
+          if (at < startOfToday(now)) { toast('오늘 잠든 시각으로 입력해 주세요'); return; }
+        }
+        const srec = { id: newId('l'), type: 'sleep', at: at, end: now };
+        lsSet(K.logPrefix + srec.id + childSuffix(), JSON.stringify(srec));
+        feedDraftState().sleepMin = smins; feedLastSet('sleepMin', smins);
+        feedDraftState().sleepStart = startRaw; feedLastSet('sleepStart', startRaw);
+        msg = '수면 ' + fmtDur(Math.max(1, (now - at) / 60000)) + '을 기록했어요';
       } else if (act === 'toggle-sleep') {
         toggleSleep();
         msg = null;

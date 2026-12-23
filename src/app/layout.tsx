@@ -76,7 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@400;600;800&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@400;600;800&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Jua&display=swap"
         />
       </head>
       <body>
