@@ -659,30 +659,34 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .board {
   flex: 1 1 auto; min-height: 0; min-width: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   /* first row (hero) always takes its full content height so its text is never squeezed;
-     the three rows below share the remaining space so all 10 tiles fit one screen. */
-  grid-template-rows: auto repeat(3, minmax(0, 1fr));
+     the four rows below share the remaining space so all 8 tiles fit one screen. */
+  grid-template-rows: auto repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
+/* 8 핵심 육아 타일: 수유·수면(hero) · 필수예방접종 · 영유아·치아검진 · 배변 · 병원·체온 · 이유식 · 성장컷 · 사운드 & 동화 */
 #board[data-stage="newborn"] {
   grid-template-areas:
-    "hero hero hero"
-    "diaper hospital vaccine"
-    "food photo shopping"
-    "sns sound community";
+    "hero hero"
+    "vaccine checkup"
+    "diaper hospital"
+    "food photo"
+    "sound sound";
 }
 #board[data-stage="solids"], #board[data-stage="toddler"] {
   grid-template-areas:
-    "hero hero hero"
-    "feed diaper hospital"
-    "vaccine photo shopping"
-    "sns sound community";
+    "hero hero"
+    "vaccine checkup"
+    "diaper hospital"
+    "feed photo"
+    "sound sound";
 }
 .widget[data-widget="diaper"] { grid-area: diaper; }
 .widget[data-widget="hospital"] { grid-area: hospital; }
 .widget[data-widget="vaccine"] { grid-area: vaccine; }
+.widget[data-widget="checkup"] { grid-area: checkup; }
 .widget[data-widget="photo"] { grid-area: photo; }
 .widget[data-widget="shopping"] { grid-area: shopping; }
 .widget[data-widget="sns"] { grid-area: sns; }
@@ -740,8 +744,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 .widget.objet {
   position: relative; display: flex; flex-direction: column; justify-content: space-between;
-  min-width: 0; min-height: 0; padding: 10px 11px 11px;
-  border: 0; border-radius: 20px;
+  min-width: 0; min-height: 0; padding: 12px 14px 13px;
+  border: 0; border-radius: 24px;
   background:
     radial-gradient(130% 110% at 16% 0%, var(--mat-hi) 0%, rgba(255, 255, 255, 0) 46%),
     var(--mat-bg);
@@ -772,15 +776,15 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 .w-top { position: relative; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
 .w-name {
-  font-size: 10.5px; font-weight: 700; letter-spacing: -.02em;
+  font-size: 11.5px; font-weight: 700; letter-spacing: -.01em;
   color: var(--mat-mut); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 .w-val { position: relative; z-index: 2; display: flex; align-items: baseline; gap: 2px; min-width: 0; }
 .w-big {
-  font-size: 22px; font-weight: 800; line-height: .95; letter-spacing: -.045em;
+  font-size: 27px; font-weight: 800; line-height: .95; letter-spacing: -.045em;
   color: var(--mat-fg); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.w-unit { font-size: 10.5px; font-weight: 700; letter-spacing: -.02em; color: var(--mat-mut); margin-left: 1px; white-space: nowrap; }
+.w-unit { font-size: 12.5px; font-weight: 700; letter-spacing: -.02em; color: var(--mat-mut); margin-left: 2px; white-space: nowrap; }
 .w-age { font-size: 10px; font-weight: 800; letter-spacing: -.01em; color: var(--mat-mut); line-height: 1.2; white-space: nowrap; }
 
 .widget.objet.is-hero { padding: 13px 16px 14px; border-radius: 26px; }
@@ -790,8 +794,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 /* minimal icon objet */
 .w-ic-obj {
-  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
-  width: 22px; height: 22px; display: grid; place-items: center;
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; display: grid; place-items: center;
   color: var(--mat-fg); opacity: .26; z-index: 1;
 }
 .w-ic-obj .ic { width: 100%; height: 100%; stroke-width: 1.4; }
@@ -810,9 +814,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 /* cropped photo / lookbook / story objet */
 .w-obj {
-  position: absolute; z-index: 1; right: 7px; top: 7px; bottom: 7px;
+  position: absolute; z-index: 1; right: 10px; top: 10px; bottom: 10px;
   width: 40%; max-width: 240px;
-  border-radius: 11px; overflow: hidden;
+  border-radius: 14px; overflow: hidden;
   background: var(--mat-orb);
   box-shadow: 0 10px 20px -14px rgba(20, 15, 10, .45), inset 0 0 0 1px rgba(255, 255, 255, .16);
 }
@@ -820,9 +824,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .w-obj.is-photo img { object-position: 50% 35%; }
 .w-obj.is-look img { object-position: 50% 50%; }
 .w-obj.is-story {
-  top: auto; bottom: 7px; right: 7px;
-  width: auto; height: 56%; max-width: none; aspect-ratio: 9 / 16;
-  border-radius: 7px;
+  top: auto; bottom: 10px; right: 10px;
+  width: auto; height: 62%; max-width: none; aspect-ratio: 9 / 16;
+  border-radius: 9px;
   box-shadow: 0 10px 18px -12px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(246, 244, 239, .18);
 }
 .w-obj.is-story img { object-position: 50% 32%; }
@@ -831,7 +835,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 /* hospital gauge objet */
 .w-obj-gauge {
-  position: absolute; left: 11px; right: 11px; bottom: 9px; height: 3px;
+  position: absolute; left: 14px; right: 14px; bottom: 11px; height: 4px;
   border-radius: 999px; background: var(--mat-track); z-index: 1;
 }
 .w-obj-gauge-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, var(--gauge-a), var(--gauge-b)); }
@@ -840,12 +844,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   background: var(--mat-fg); transform: translate(-50%, -50%);
   box-shadow: 0 0 0 2px var(--mat-bg);
 }
-.widget[data-widget="hospital"], .widget[data-widget="vaccine"] { padding-bottom: 16px; }
+.widget[data-widget="hospital"], .widget[data-widget="vaccine"], .widget[data-widget="checkup"] { padding-bottom: 20px; }
 
 /* sound & story tile — animated equalizer objet */
 .w-obj.is-sfx {
-  top: auto; bottom: 7px; right: 7px; width: 38%; height: 44%; max-width: none;
-  border-radius: 11px; background: rgba(246, 244, 239, .08);
+  top: 10px; right: 10px; bottom: 10px; width: 46%; height: auto; max-width: none;
+  border-radius: 14px; background: rgba(246, 244, 239, .08);
   box-shadow: inset 0 0 0 1px rgba(246, 244, 239, .14);
   display: grid; place-items: center; padding: 6px 6px;
 }
@@ -1748,16 +1752,31 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
     grid-template-areas:
       "hero hero vaccine vaccine"
       "hero hero vaccine vaccine"
-      "diaper hospital food photo"
-      "shopping sns sound community";
+      "checkup checkup diaper hospital"
+      "food photo sound sound";
   }
   #board[data-stage="solids"], #board[data-stage="toddler"] {
     grid-template-areas:
       "hero hero vaccine vaccine"
       "hero hero vaccine vaccine"
-      "feed diaper hospital photo"
-      "shopping sns sound community";
+      "checkup checkup diaper hospital"
+      "feed photo sound sound";
   }
+  /* 🩺 영유아·치아검진 — 2칸 넓은 타일 */
+  .widget[data-widget="checkup"] { justify-content: space-between; padding-bottom: 24px; }
+  .widget[data-widget="checkup"] .w-name { font-size: 14px; }
+  .widget[data-widget="checkup"] .w-big { font-size: clamp(34px, 5.4vh, 52px); }
+  .widget[data-widget="checkup"] .w-unit { font-size: clamp(13px, 2vh, 18px); margin-left: 4px; }
+  .widget[data-widget="checkup"] .w-ic-obj { width: 54px; height: 54px; right: 24px; top: auto; bottom: 44px; transform: none; opacity: .16; }
+  .widget[data-widget="checkup"] .vax-sub { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; max-width: 82%; }
+  .widget[data-widget="checkup"] .vax-sub-short { display: none; }
+  .widget[data-widget="checkup"] .vax-sub-long { display: flex; flex-direction: column; gap: 2px; }
+  .widget[data-widget="checkup"] .vax-sub .golden-line { font-size: clamp(11px, 1.5vh, 13.5px); white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; color: var(--mat-mut); align-items: flex-start; }
+  .widget[data-widget="checkup"] .vax-sub .golden-line:first-child { color: var(--mat-fg); font-weight: 800; }
+  .widget[data-widget="checkup"] .vax-sub .golden-line > span { overflow: visible; white-space: normal; }
+  .widget[data-widget="checkup"] .vax-chips { display: none; }
+  /* 🎧 사운드 & 동화 — 2칸 넓은 타일 */
+  .widget[data-widget="sound"] .w-obj.is-sfx { width: 42%; }
   .widget.objet { padding: 16px 18px 18px; border-radius: 28px; }
   .widget.objet.is-hero { padding: 24px 26px 26px; border-radius: 30px; }
   .widget.objet .w-name { font-size: 13px; }
@@ -2574,9 +2593,83 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
   min-height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-2);
   background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
+
+/* 예방접종 · 영유아/치아검진 폴더 탭 */
+.vax-folder-tabs {
+  display: flex; gap: 6px; margin: 0 0 12px; padding: 4px;
+  border-radius: 999px; background: var(--stone); border: 1px solid var(--line);
+}
+.vax-folder-tab {
+  flex: 1 1 0; min-height: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid transparent;
+  background: transparent; color: var(--ink-2); font-family: var(--font-sans);
+  font-size: 12.5px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.vax-folder-tab.is-active { background: var(--surface); color: var(--ink); border-color: var(--line-2); box-shadow: var(--shadow-soft); }
+@media (max-width: 390px) { .vax-folder-tab { font-size: 11.5px; padding: 0 6px; } }
+
+/* D-7 이내 임박 배너 */
+.vax-imminent {
+  margin-top: 10px; padding: 12px 13px; border-radius: 18px;
+  border: 1px solid var(--peach); background: var(--peach-soft); color: var(--peach-ink);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.vax-imminent b { font-size: 12.5px; font-weight: 800; letter-spacing: -.02em; }
+.vax-imminent span { font-size: 11.5px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
+
+/* 접종 시기 미리 알림 */
+.vax-remind {
+  margin-top: 10px; padding: 12px 13px; border-radius: 18px; border: 1px solid var(--line);
+  background: var(--surface); display: flex; flex-direction: column; gap: 8px;
+}
+.vax-remind-head { display: flex; align-items: center; gap: 6px; }
+.vax-remind-head .ic { width: 16px; height: 16px; color: var(--sage-ink); }
+.vax-remind-head b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.vax-remind-perm { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.vax-remind-toggles { display: flex; gap: 6px; }
+.vax-rem-chip {
+  flex: 1 1 0; min-height: 40px; padding: 0 6px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--canvas); color: var(--ink-2);
+  font-family: var(--font-sans); font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer;
+}
+.vax-rem-chip[aria-pressed="true"] { background: var(--sage); border-color: var(--sage); color: var(--on-sage); }
+.vax-rem-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--muted); word-break: keep-all; }
+.vax-rem-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.vax-rem-actions .btn { flex: 1 1 0; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+
+/* 영유아·치아검진 카드 — 또래 평균 · 키/몸무게 · 메모 */
+.vax-peer { font-size: 11.5px; font-weight: 700; line-height: 1.4; color: var(--ink-2); word-break: keep-all; font-variant-numeric: tabular-nums; }
+.vax-memo { font-size: 11.5px; font-weight: 700; line-height: 1.4; color: var(--sage-ink); word-break: keep-all; }
+.vax-measure-bar { display: flex; gap: 8px; padding: 0 12px 8px 46px; }
+.vax-measure-field {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 5px;
+  padding: 0 9px; min-height: 40px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface);
+}
+.vax-measure-field span { flex: 0 0 auto; font-size: 11px; font-weight: 800; color: var(--sage-ink); white-space: nowrap; }
+.vax-measure-field em { flex: 0 0 auto; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--muted); }
+.vax-measure-input {
+  flex: 1 1 auto; min-width: 0; width: 100%; border: 0; background: transparent; padding: 0;
+  color: var(--ink); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.vax-measure-input:focus { outline: none; }
+.vax-compare { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px 9px 46px; align-items: center; }
+.chk-badge {
+  display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px;
+  background: var(--sage); color: var(--on-sage); font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+}
+.chk-badge.is-out { background: var(--warn-bg); color: var(--warn-ink); }
+.vax-compare-empty { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.vax-compare-note { flex: 1 1 100%; font-size: 10px; line-height: 1.4; color: var(--muted); word-break: keep-all; }
+.vax-memo-bar { display: flex; align-items: center; gap: 8px; padding: 0 12px 11px 46px; }
+.vax-memo-input {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 12px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
+  font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+}
+.vax-memo-input::placeholder { color: var(--muted); font-weight: 500; }
 @media (max-width: 359px) {
   .vax-cta { padding: 0 8px; font-size: 10px; }
-  .vax-date-bar { padding-left: 12px; }
+  .vax-date-bar, .vax-measure-bar, .vax-compare, .vax-memo-bar { padding-left: 12px; }
 }
 
 /* AI 코치 — 접종 전후 안내 */
@@ -2597,73 +2690,6 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 :root[data-night="on"] .vax-cell.is-warn b { color: #E0A06A; }
 :root[data-night="on"] .vax-tag.is-due { background: #B98550; color: #160E07; }
 :root[data-night="on"] .vax-row.is-due .vax-cta { background: #3A2A16; color: #F3D9B5; }
-
-/* =========================================================================
-   긴 화면 폰 (예: 390×844) — 2열 그리드 + 전체폭 예방접종 배너
-   짧은 화면(360×660)은 위의 3열 그리드를 그대로 쓴다.
-   ========================================================================= */
-@media (min-width: 376px) and (max-width: 899px) and (min-height: 720px) {
-  .board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto repeat(4, minmax(0, 1fr));
-    gap: 8px;
-  }
-  #board[data-stage="newborn"] {
-    grid-template-areas:
-      "hero hero"
-      "vaccine vaccine"
-      "diaper hospital"
-      "food photo"
-      "shopping sns"
-      "sound community";
-  }
-  #board[data-stage="solids"], #board[data-stage="toddler"] {
-    grid-template-areas:
-      "hero hero"
-      "vaccine vaccine"
-      "feed diaper"
-      "hospital photo"
-      "shopping sns"
-      "sound community";
-  }
-  /* 기존 2열 타일 스케일로 복원 */
-  .widget.objet { padding: 12px 14px 13px; border-radius: 24px; }
-  .w-name { font-size: 11.5px; letter-spacing: -.01em; }
-  .w-big { font-size: 27px; }
-  .w-unit { font-size: 12.5px; margin-left: 2px; }
-  .w-ic-obj { width: 30px; height: 30px; right: 14px; }
-  .w-obj { right: 10px; top: 10px; bottom: 10px; border-radius: 14px; }
-  .w-obj.is-story { top: auto; bottom: 10px; height: 62%; right: 10px; border-radius: 9px; }
-  .w-obj.is-sfx { top: 10px; right: 10px; bottom: 10px; width: 46%; height: auto; border-radius: 14px; padding: 11px 10px; }
-  .widget[data-widget="sns"] .w-val { flex-direction: row; align-items: baseline; gap: 2px; flex-wrap: wrap; }
-  .widget[data-widget="sns"] .w-unit { margin-left: 0; }
-  .widget[data-widget="sns"] .w-age { flex-basis: 100%; font-size: 11px; }
-  .w-obj-gauge { left: 14px; right: 14px; bottom: 11px; height: 4px; }
-  .w-obj-gauge-dot { width: 10px; height: 10px; }
-  .widget[data-widget="hospital"], .widget[data-widget="vaccine"] { padding-bottom: 20px; }
-
-  /* 💉 예방접종 — 전체폭 가로 배너 */
-  .widget[data-widget="vaccine"] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "top val" "sub val";
-    align-items: center;
-    column-gap: 12px;
-    padding: 10px 15px 18px;
-  }
-  .widget[data-widget="vaccine"] .w-top { grid-area: top; }
-  .widget[data-widget="vaccine"] .w-name { font-size: 11.5px; }
-  .widget[data-widget="vaccine"] .vax-sub { display: flex; grid-area: sub; margin: 3px 0 0; max-width: none; }
-  .widget[data-widget="vaccine"] .vax-sub-long { display: none; }
-  .widget[data-widget="vaccine"] .vax-sub-short { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .widget[data-widget="vaccine"] .vax-sub-short .golden-line { font-size: 12px; line-height: 1.35; }
-  .widget[data-widget="vaccine"] .vax-sub-short .golden-line.is-secondary { color: var(--mat-mut); font-weight: 600; }
-  .widget[data-widget="vaccine"] .w-val { grid-area: val; justify-self: end; margin-top: 0; }
-  .widget[data-widget="vaccine"] .w-big { font-size: 31px; }
-  .widget[data-widget="vaccine"] .w-unit { font-size: 12.5px; }
-  .widget[data-widget="vaccine"] .w-ic-obj { display: none; }
-  .widget[data-widget="vaccine"] .w-obj-gauge { left: 15px; right: 15px; bottom: 9px; }
-}
 
 /* =========================================================================
    쑥쑥이 상용 웹앱 추가분 — 가족 공간(6자리 초대 코드) · PWA safe-area
@@ -2920,3 +2946,107 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 
 /* 터치 기기에서 100dvh 주소창 변화에도 한 화면 고정 */
 html, body { overscroll-behavior: none; }
+
+/* =========================================================================
+   8타일 플로우 그리드 · 홈 폴더 설정 · 성장컷 앨범 꾸미기 · 발달 체크
+   ========================================================================= */
+.board.flow { grid-template-areas: none !important; grid-template-rows: none; grid-auto-rows: minmax(0, 1fr); grid-auto-flow: dense; }
+.board.flow.has-hero { grid-template-rows: auto; }
+.board.flow .widget { grid-area: auto !important; }
+.board.flow .widget.is-hero { grid-column: 1 / -1 !important; }
+.board.flow .widget.is-wide { grid-column: span 2 !important; }
+.board.flow .widget.is-full { grid-column: 1 / -1 !important; }
+@media (min-width: 900px) {
+  .board.flow.has-hero { grid-template-rows: none; }
+  .board.flow .widget.is-hero { grid-column: span 2 !important; grid-row: span 2 !important; }
+}
+/* 성장컷 타일: D+일수 · 개월수는 컷 수 아래 줄에 깔끔하게 */
+.widget[data-widget="photo"] { padding-top: 10px; padding-bottom: 10px; }
+.widget[data-widget="photo"] .w-val { flex-wrap: wrap; gap: 0; }
+.widget[data-widget="photo"] .w-age { flex-basis: 100%; font-size: 9.5px; margin-top: 1px; }
+@media (min-width: 900px) { .widget[data-widget="photo"] { padding-top: 16px; padding-bottom: 18px; } .widget[data-widget="photo"] .w-age { font-size: 12px; margin-top: 2px; } }
+
+/* 플로우 그리드에서 예방접종 타일은 일반 1칸 타일 크기로 */
+@media (min-width: 900px) {
+  .board.flow .widget[data-widget="vaccine"] { justify-content: space-between; padding-bottom: 20px; }
+  .board.flow .widget[data-widget="vaccine"] .w-big { font-size: 42px; }
+  .board.flow .widget[data-widget="vaccine"] .w-unit { font-size: 15px; margin-left: 3px; }
+  .board.flow .widget[data-widget="vaccine"] .w-val { margin-top: 0; }
+  .board.flow .widget[data-widget="vaccine"] .w-ic-obj { width: 40px; height: 40px; right: 20px; top: 50%; bottom: auto; transform: translateY(-50%); opacity: .26; }
+  .board.flow .widget[data-widget="vaccine"] .vax-sub { display: none; }
+  .board.flow .widget[data-widget="vaccine"] .vax-chips { display: none; }
+}
+
+/* 푸터: 폴더 설정 버튼 · 모바일용 퐁퐁이 링크 축약 */
+.foot-tiles {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2);
+  font-size: 11px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap;
+}
+.foot-tiles .ic { width: 14px; height: 14px; }
+.foot-tiles:active { opacity: .7; }
+@media (hover: hover) { .foot-tiles:hover { background: var(--stone); } }
+@media (min-width: 900px) { .foot-tiles { font-size: 12px; } }
+.feedback-short { display: inline; }
+.feedback-long { display: none; }
+@media (min-width: 900px) { .feedback-short { display: none; } .feedback-long { display: inline; } }
+
+/* 폴더 설정 모달 */
+.tile-modal-card .modal-body { display: flex; flex-direction: column; gap: 10px; }
+.tile-toggle-list { display: flex; flex-direction: column; gap: 6px; }
+.tile-toggle {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--canvas); color: var(--ink);
+  font-size: 13px; font-weight: 800; text-align: left; font-family: var(--font-sans);
+}
+.tile-toggle-name { flex: 1; min-width: 0; }
+.tile-toggle-state { font-size: 11px; font-weight: 700; color: var(--muted); }
+.tile-toggle.is-on { border-color: var(--sage); background: var(--sage-soft); color: var(--sage-ink); }
+.tile-toggle.is-on .tile-toggle-state { color: var(--sage-ink); }
+.tile-switch { position: relative; flex: 0 0 auto; width: 40px; height: 24px; border-radius: 999px; background: var(--line-2); }
+.tile-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: transform .15s ease; }
+.tile-toggle.is-on .tile-switch { background: var(--sage); }
+.tile-toggle.is-on .tile-switch::after { transform: translateX(16px); background: var(--on-sage); }
+
+/* 성장컷 앨범 — 바로 찍기 · 꾸미기 · 필터 */
+.photo-pick-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.photo-pick-row .upload-btn { flex: 1 1 0; margin-bottom: 0; cursor: pointer; }
+.photo-age-filter { margin-top: 6px; }
+.photo-grid { grid-template-columns: 1fr; }
+@media (min-width: 900px) { .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.photo-frame { position: relative; border: 8px solid var(--pf, #F6F4EF); background: var(--pf, #F6F4EF); border-radius: 12px; overflow: hidden; }
+.pframe-cream { --pf: #F6F4EF; }
+.pframe-sage { --pf: #5B6E58; }
+.pframe-blush { --pf: #E7B6AE; }
+.pframe-sky { --pf: #9DBED6; }
+.pframe-mono { --pf: #1A1918; }
+.photo-frame img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; background: var(--stone); }
+.photo-badge { position: absolute; left: 12px; top: 12px; padding: 5px 11px; border-radius: 999px; background: #1A1918; color: #F6F4EF; font-size: 12px; font-weight: 800; letter-spacing: -.01em; box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .4); }
+.photo-sticker { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 16px; border-radius: 999px; background: rgba(26, 25, 24, .72); color: #F6F4EF; font-size: 16px; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; }
+.photo-age-line { font-size: 11px; font-weight: 800; color: var(--sage-ink); }
+.photo-caption { font-size: 11.5px; }
+.photo-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.pe-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.pe-field { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pe-field.pe-grow { flex: 1 1 130px; }
+.pe-field > span { font-size: 10.5px; font-weight: 800; color: var(--muted); }
+.pe-input { min-height: 40px; padding: 0 9px; border-radius: 11px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; width: 100%; }
+.pe-chips-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pe-label { flex: 0 0 auto; font-size: 10.5px; font-weight: 800; color: var(--muted); width: 36px; }
+.pe-chip { min-height: 34px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.pe-chip.is-on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.pe-swatch { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 9px 0 5px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); font-size: 10.5px; font-weight: 800; }
+.pe-swatch i { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); }
+.pe-swatch.is-on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); color: var(--ink); }
+.photo-save-btn { width: 100%; }
+.photo-row-btns { display: flex; gap: 6px; }
+.photo-row-btns .photo-tag-btn, .photo-row-btns .photo-del-btn { flex: 1 1 0; min-width: 0; }
+.photo-card.has-deco .photo-cap { padding: 10px 12px 13px; }
+
+/* 월령별 발달 상태 체크 */
+.dev-check { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.dev-row { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.dev-row.is-current { border-color: var(--sage); background: var(--sage-soft); }
+.dev-domain { flex: 0 0 auto; min-width: 44px; padding: 3px 8px; border-radius: 999px; background: var(--sage); color: var(--on-sage); font-size: 10.5px; font-weight: 800; text-align: center; }
+.dev-items { flex: 1; margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; line-height: 1.45; color: var(--ink); word-break: keep-all; }

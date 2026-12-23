@@ -161,14 +161,15 @@
     sns: { name: 'SNS 스튜디오', tone: 'plum', icon: 'i-share', title: 'SNS 스튜디오' },
     sound: { name: '사운드 & 동화', tone: 'sky', icon: 'i-sound', title: '사운드 & 동화' },
     community: { name: '엄마 커뮤니티', tone: 'rose', icon: 'i-chat', title: '엄마 커뮤니티' },
-    vaccine: { name: '필수예방접종', tone: 'sage', icon: 'i-syringe', title: '필수 국가예방접종' }
+    vaccine: { name: '필수예방접종', tone: 'sage', icon: 'i-syringe', title: '필수 국가예방접종' },
+    checkup: { name: '영유아·치아검진', tone: 'sage', icon: 'i-shield', title: '영유아 건강검진 · 구강검진' }
   };
 
-  /* Widget priority by baby stage — this is what reorders the homeboard. */
+  /* Widget priority by baby stage — 8 핵심 육아 타일 */
   const ORDER = {
-    newborn: ['feed', 'diaper', 'hospital', 'vaccine', 'food', 'photo', 'shopping', 'sns', 'sound', 'community'],
-    solids: ['food', 'feed', 'diaper', 'hospital', 'vaccine', 'photo', 'shopping', 'sns', 'sound', 'community'],
-    toddler: ['food', 'feed', 'diaper', 'hospital', 'vaccine', 'photo', 'shopping', 'sns', 'sound', 'community']
+    newborn: ['feed', 'vaccine', 'checkup', 'diaper', 'hospital', 'food', 'photo', 'sound'],
+    solids: ['food', 'vaccine', 'checkup', 'feed', 'diaper', 'hospital', 'photo', 'sound'],
+    toddler: ['food', 'vaccine', 'checkup', 'feed', 'diaper', 'hospital', 'photo', 'sound']
   };
 
   const FOODS = [
@@ -359,6 +360,75 @@
     { id: 'hpv2', group: 'y12', name: 'HPV', dose: '2차', disease: '사람유두종바이러스 (여성 청소년)', start: 4560, end: 4745, note: 'HPV 1차 후 6개월' }
   ];
   function vaxTitle(d) { return d.name + ' ' + d.dose; }
+
+  /* ---------- 🩺 영유아 건강검진(1~8차) · 영유아 구강(치아)검진(1~4차)
+     start · end : 권장 시기(생후 일수, 한 달 = 30일). · id는 bh_vax_ 접두사 키로 저장되어
+     가족 공간(Supabase vaccinations)에도 예방접종과 같은 방식으로 동기화된다. */
+  const CHECKUP_ITEMS = [
+    { id: 'chk1', kind: 'health', kindLabel: '영유아 건강검진', round: '1차', name: '1차 영유아 건강검진', period: '생후 14~35일', start: 14, end: 35,
+      peer: { hMin: 52, hMax: 57, h: 54.5, wMin: 3.8, wMax: 5.4, w: 4.5 } },
+    { id: 'chk2', kind: 'health', kindLabel: '영유아 건강검진', round: '2차', name: '2차 영유아 건강검진', period: '생후 4~6개월', start: 120, end: 209,
+      peer: { hMin: 64, hMax: 68, h: 66, wMin: 6.8, wMax: 8.2, w: 7.5 } },
+    { id: 'chk3', kind: 'health', kindLabel: '영유아 건강검진', round: '3차', name: '3차 영유아 건강검진', period: '생후 9~12개월', start: 270, end: 389,
+      peer: { hMin: 69, hMax: 76, h: 72.5, wMin: 8.0, wMax: 10.0, w: 9.0 } },
+    { id: 'chk4', kind: 'health', kindLabel: '영유아 건강검진', round: '4차', name: '4차 영유아 건강검진', period: '생후 18~24개월', start: 540, end: 749,
+      peer: { hMin: 80, hMax: 89, h: 84.5, wMin: 10.0, wMax: 12.6, w: 11.3 } },
+    { id: 'chk5', kind: 'health', kindLabel: '영유아 건강검진', round: '5차', name: '5차 영유아 건강검진', period: '생후 30~36개월', start: 900, end: 1109,
+      peer: { hMin: 90, hMax: 98, h: 94, wMin: 12.4, wMax: 15.2, w: 13.8 } },
+    { id: 'chk6', kind: 'health', kindLabel: '영유아 건강검진', round: '6차', name: '6차 영유아 건강검진', period: '생후 42~48개월', start: 1260, end: 1469,
+      peer: { hMin: 97, hMax: 105, h: 101, wMin: 14.2, wMax: 17.4, w: 15.8 } },
+    { id: 'chk7', kind: 'health', kindLabel: '영유아 건강검진', round: '7차', name: '7차 영유아 건강검진', period: '생후 54~60개월', start: 1620, end: 1829,
+      peer: { hMin: 104, hMax: 112, h: 108, wMin: 16.0, wMax: 19.6, w: 17.8 } },
+    { id: 'chk8', kind: 'health', kindLabel: '영유아 건강검진', round: '8차', name: '8차 영유아 건강검진', period: '생후 66~71개월', start: 1980, end: 2159,
+      peer: { hMin: 110, hMax: 120, h: 115, wMin: 18.0, wMax: 22.6, w: 20.3 } },
+    { id: 'oral1', kind: 'oral', kindLabel: '영유아 구강(치아)검진', round: '1차', name: '1차 영유아 구강검진', period: '생후 18~29개월', start: 540, end: 899 },
+    { id: 'oral2', kind: 'oral', kindLabel: '영유아 구강(치아)검진', round: '2차', name: '2차 영유아 구강검진', period: '생후 30~41개월', start: 900, end: 1259 },
+    { id: 'oral3', kind: 'oral', kindLabel: '영유아 구강(치아)검진', round: '3차', name: '3차 영유아 구강검진', period: '생후 42~53개월', start: 1260, end: 1619 },
+    { id: 'oral4', kind: 'oral', kindLabel: '영유아 구강(치아)검진', round: '4차', name: '4차 영유아 구강검진', period: '생후 54~65개월', start: 1620, end: 1979 }
+  ];
+  /* 영유아 건강검진 차수별 키·몸무게 입력값 · 메모 (기기 로컬 저장) */
+  function checkupMeta(id) {
+    let o = null;
+    try { o = JSON.parse(lsGet(ck('bh_chkmeta_' + id)) || 'null'); } catch (e) { o = null; }
+    o = o && typeof o === 'object' ? o : {};
+    return {
+      height: o.height != null ? String(o.height) : '',
+      weight: o.weight != null ? String(o.weight) : '',
+      memo: typeof o.memo === 'string' ? o.memo : ''
+    };
+  }
+  function saveCheckupMeta(id, patch) {
+    const cur = checkupMeta(id);
+    const next = { height: cur.height, weight: cur.weight, memo: cur.memo };
+    Object.keys(patch).forEach(function (k) { next[k] = patch[k]; });
+    const key = ck('bh_chkmeta_' + id);
+    if (!next.height && !next.weight && !next.memo) lsRemove(key);
+    else lsSet(key, JSON.stringify(next));
+    return next;
+  }
+  function peerCompare(d, heightStr, weightStr) {
+    const out = [];
+    if (!d.peer) return out;
+    const h = parseFloat(heightStr), w = parseFloat(weightStr);
+    if (isFinite(h) && h > 0) {
+      const diff = h - d.peer.h;
+      const ok = h >= d.peer.hMin && h <= d.peer.hMax;
+      out.push({ kind: 'height', text: '키 평균보다 ' + (diff >= 0 ? '+' : '-') + Math.abs(diff).toFixed(1) + 'cm · ' + (ok ? '표준 범위' : '표준 범위 밖'), ok: ok });
+    }
+    if (isFinite(w) && w > 0) {
+      const diff = w - d.peer.w;
+      const ok = w >= d.peer.wMin && w <= d.peer.wMax;
+      out.push({ kind: 'weight', text: '몸무게 또래 평균 대비 ' + (diff >= 0 ? '+' : '-') + Math.abs(diff).toFixed(1) + 'kg · ' + (ok ? '표준 범위' : '표준 범위 밖'), ok: ok });
+    }
+    return out;
+  }
+  function findScheduleItem(id) {
+    const v = VAX_DOSES.find(function (x) { return x.id === id; });
+    if (v) return { type: 'vax', item: v, label: vaxTitle(v) };
+    const c = CHECKUP_ITEMS.find(function (x) { return x.id === id; });
+    if (c) return { type: 'checkup', item: c, label: c.name };
+    return null;
+  }
   const VOICE_SAMPLES = {
     feed: ['분유 140ml', '모유 15분', '기저귀 쉬', '수면 시작'],
     diaper: ['기저귀 쉬', '기저귀 대변 보통', '기저귀 대변 묽음'],
@@ -1580,6 +1650,8 @@
   let activeQ = null;          // { widget, idx }
   let shopCat = null;          // selected category id
   let photoFilter = 'all';
+  let photoAgeFilter = 'all';
+  let _tileResizeTimer = 0;
   let teaserOpen = false;
   let pendingStoolNote = '';
   let sliderTemp = null;
@@ -1606,6 +1678,8 @@
   let sfxFocusSel = null;
   let commCat = 'all';
   let vaxFilter = 'upcoming';
+  let vaxFolder = 'vax';     // 'vax' | 'checkup'
+  let lastOpenTile = null;
   let commComposer = false;
   let commDraft = '';
   let commDraftCat = 'talk';
@@ -1724,7 +1798,11 @@
     $$('.feedback-link', scope).forEach(function (a) {
       a.setAttribute('href', pongPreviewUrl(activeChild()));
       a.setAttribute('data-pongpongi', 'preview');
-      a.textContent = '퐁퐁이 0원 캐릭터 체험 →';
+      const longEl = a.querySelector('.feedback-long');
+      const shortEl = a.querySelector('.feedback-short');
+      if (longEl) longEl.textContent = '퐁퐁이 0원 캐릭터 체험 →';
+      if (shortEl) shortEl.textContent = '퐁퐁이 체험 →';
+      if (!longEl && !shortEl) a.textContent = '퐁퐁이 0원 캐릭터 체험 →';
     });
     $$('[data-pongpongi]', scope).forEach(function (a) {
       if (a.getAttribute('data-pong-fixed') === '1') return;
@@ -2115,6 +2193,231 @@
     };
   }
 
+  /* ---------- 🩺 영유아·치아검진 요약 & 행 ---------- */
+  function checkupSummary(stage, now) {
+    now = now || Date.now();
+    const age = STAGES[stage].days;
+    const list = CHECKUP_ITEMS.map(function (d, i) {
+      const rec = vaxRecord(d.id);
+      const it = { d: d, id: d.id, idx: i, rec: rec, diff: 0, left: 0 };
+      if (rec) it.state = 'done';
+      else if (age < d.start) { it.state = 'upcoming'; it.diff = d.start - age; }
+      else if (age <= d.end) { it.state = 'due'; it.left = d.end - age; }
+      else { it.state = 'overdue'; it.diff = age - d.end; }
+      it.date = now + (d.start - age) * 86400000;
+      it.endDate = now + (d.end - age) * 86400000;
+      return it;
+    });
+    const done = list.filter(function (x) { return x.state === 'done'; });
+    const due = list.filter(function (x) { return x.state === 'due'; }).sort(function (a, b) { return a.d.start - b.d.start || a.idx - b.idx; });
+    const upcoming = list.filter(function (x) { return x.state === 'upcoming'; }).sort(function (a, b) { return a.d.start - b.d.start || a.idx - b.idx; });
+    const overdue = list.filter(function (x) { return x.state === 'overdue'; }).sort(function (a, b) { return a.d.start - b.d.start || a.idx - b.idx; });
+    const nextUp = upcoming[0] || null;
+    const expected = list.filter(function (x) { return x.d.start <= age; });
+    const doneExpected = expected.filter(function (x) { return x.state === 'done'; }).length;
+    return { age: age, list: list, done: done, due: due, upcoming: upcoming, overdue: overdue, nextUp: nextUp, expected: expected, doneExpected: doneExpected };
+  }
+  function checkupTileContent(s) {
+    let tileBig, tileUnit;
+    const sub = [], subShort = [];
+    let chips = [];
+    if (s.due.length) {
+      tileBig = s.due[0].d.round; tileUnit = '검진 시기';
+      const line = '지금 대상 · ' + s.due[0].d.name + (s.due.length > 1 ? ' 외 ' + (s.due.length - 1) + '건' : '');
+      sub.push(line); subShort.push('지금 대상 · ' + s.due[0].d.name);
+      chips = s.due.slice(0, 3).map(function (x) { return x.d.name; });
+    } else if (s.nextUp) {
+      tileBig = 'D-' + s.nextUp.diff; tileUnit = s.nextUp.d.round;
+      sub.push('다음 검진 · ' + s.nextUp.d.name + ' (' + s.nextUp.d.period + ')');
+      subShort.push('다음 ' + s.nextUp.d.name + ' · ' + vaxFmtDay(s.nextUp.date));
+      chips = [s.nextUp.d.name, s.nextUp.d.period];
+    } else {
+      tileBig = '완료'; tileUnit = '전 일정';
+      sub.push('표준 검진 일정 모두 완료'); subShort.push('표준 검진 일정 모두 완료');
+    }
+    if (s.overdue.length) { sub.push('지난 일정 ' + s.overdue.length + '건 기록 확인'); subShort.push('지난 일정 ' + s.overdue.length + '건 기록 확인'); }
+    else if (s.expected.length) { sub.push('검진 완료 ' + s.doneExpected + '/' + s.expected.length + '건'); subShort.push('검진 완료 ' + s.doneExpected + '/' + s.expected.length + '건'); }
+    const pct = s.expected.length ? Math.round(s.doneExpected / s.expected.length * 100) : 0;
+    return { big: tileBig, unit: tileUnit, sub: sub, subShort: subShort, chips: chips, pct: pct };
+  }
+  function checkupRowHtml(it, now) {
+    const d = it.d;
+    const done = it.state === 'done';
+    const isHealth = d.kind === 'health';
+    const meta = done ? checkupMeta(d.id) : { height: '', weight: '', memo: '' };
+    const memo = meta.memo;
+    let tag, tagCls, when;
+    if (done) {
+      tag = '완료'; tagCls = 'is-done';
+      const dot = it.rec && it.rec.date ? it.rec.date.replace(/-/g, '.') : '';
+      when = dot ? '검진 완료 · ' + dot : '검진 완료';
+    } else if (it.state === 'due') {
+      tag = '지금'; tagCls = 'is-due';
+      when = vaxFmtDate(ymd(it.endDate)) + '까지 · 기한 D-' + it.left;
+    } else if (it.state === 'upcoming') {
+      tag = 'D-' + it.diff; tagCls = 'is-soon';
+      when = vaxFmtDay(it.date) + ' · 생후 ' + d.start + '일';
+    } else {
+      tag = '확인 필요'; tagCls = 'is-overdue';
+      when = '표준 시기 지남 · 기록 없음';
+    }
+    const cls = done ? 'is-done' : (it.state === 'due' ? 'is-due' : (it.state === 'overdue' ? 'is-overdue' : 'is-upcoming'));
+    return '<li class="vax-row chk-row ' + cls + '">' +
+        '<button type="button" class="vax-check" data-act="checkup-toggle" data-check="' + d.id + '" aria-pressed="' + done + '" aria-label="' + esc(d.name + (done ? ' 검진 완료 해제' : ' 검진 완료로 체크')) + '">' +
+          '<span class="check-box" aria-hidden="true"><svg class="ic"><use href="#i-check"></use></svg></span>' +
+          '<span class="vax-copy">' +
+            '<span class="vax-line"><b class="vax-name">' + esc(d.name) + '</b><span class="vax-tag ' + tagCls + '">' + esc(tag) + '</span></span>' +
+            '<span class="vax-meta">' + esc(d.kindLabel + ' · ' + d.period) + '</span>' +
+            (isHealth && d.peer ? '<span class="vax-peer">📏 또래 평균 키 ' + d.peer.hMin + '~' + d.peer.hMax + 'cm · 몸무게 ' + d.peer.wMin + '~' + d.peer.wMax + 'kg</span>' : '') +
+            '<span class="vax-when">' + esc(when) + '</span>' +
+            (memo ? '<span class="vax-memo">📝 ' + esc(memo) + '</span>' : '') +
+          '</span>' +
+          '<span class="vax-cta">' + (done ? '완료 ✓' : '검진 완료') + '</span>' +
+        '</button>' +
+        (done ? '<div class="vax-date-bar"><label class="vax-date-label" for="chkd-' + d.id + '">검진일</label><input type="date" id="chkd-' + d.id + '" class="vax-date-input" data-vax-date="' + d.id + '" aria-label="' + esc(d.name + ' 검진일 선택') + '" value="' + esc((it.rec && it.rec.date) || ymd(now)) + '" max="' + ymd(now) + '"></div>' : '') +
+        (done && isHealth ? '<div class="vax-measure-bar">' +
+          '<label class="vax-measure-field" for="chkh-' + d.id + '"><span>키</span><input type="number" inputmode="decimal" step="0.1" min="20" max="200" id="chkh-' + d.id + '" class="vax-measure-input" data-check-height="' + d.id + '" placeholder="예: 72" value="' + esc(meta.height) + '"><em>cm</em></label>' +
+          '<label class="vax-measure-field" for="chkw-' + d.id + '"><span>몸무게</span><input type="number" inputmode="decimal" step="0.1" min="1" max="100" id="chkw-' + d.id + '" class="vax-measure-input" data-check-weight="' + d.id + '" placeholder="예: 8.8" value="' + esc(meta.weight) + '"><em>kg</em></label>' +
+        '</div>' : '') +
+        (done && isHealth ? (function () {
+          const cmp = peerCompare(d, meta.height, meta.weight);
+          return '<div class="vax-compare" role="status">' +
+            (cmp.length
+              ? cmp.map(function (c) { return '<span class="chk-badge' + (c.ok ? '' : ' is-out') + '">' + esc(c.text) + '</span>'; }).join('')
+              : '<span class="vax-compare-empty">키 · 몸무게를 적으면 또래 평균과 비교해 드려요</span>') +
+            '<span class="vax-compare-note">또래 기준: 키 ' + d.peer.hMin + '~' + d.peer.hMax + 'cm · 몸무게 ' + d.peer.wMin + '~' + d.peer.wMax + 'kg · 참고용이라 아이마다 성장 속도는 달라요</span>' +
+          '</div>';
+        })() : '') +
+        (done ? '<div class="vax-memo-bar"><label class="vax-date-label" for="chkm-' + d.id + '">메모</label><input type="text" id="chkm-' + d.id + '" class="vax-memo-input" data-check-memo="' + d.id + '" maxlength="120" placeholder="예: 키 72cm · 몸무게 8.8kg · 정상" aria-label="' + esc(d.name + ' 검진 메모') + '" value="' + esc(memo) + '"></div>' : '') +
+      '</li>';
+  }
+
+  /* ---------- 🔔 예방접종 시기 미리 알림 (D-7 · D-3 · 당일) ---------- */
+  function vaxRemindSettings() {
+    let o = null;
+    try { o = JSON.parse(lsGet('bh_vremind') || 'null'); } catch (e) { o = null; }
+    o = o && typeof o === 'object' ? o : {};
+    return { d7: o.d7 !== false, d3: o.d3 !== false, d0: o.d0 !== false };
+  }
+  function saveVaxRemindSettings(o) { lsSet('bh_vremind', JSON.stringify(o)); }
+  function vaxRemindersDue(age, settings) {
+    const st = settings || vaxRemindSettings();
+    const out = [];
+    VAX_DOSES.forEach(function (d) {
+      if (vaxRecord(d.id)) return;
+      const left = d.start - age;
+      if ((left === 7 && st.d7) || (left === 3 && st.d3) || (left === 0 && st.d0)) out.push({ d: d, left: left });
+    });
+    return out;
+  }
+  function vaxImminentItems(age) {
+    return VAX_DOSES.filter(function (d) {
+      if (vaxRecord(d.id)) return false;
+      const left = d.start - age;
+      return left >= 0 && left <= 7;
+    }).sort(function (a, b) { return a.start - b.start; });
+  }
+  function vaxNotifPermission() {
+    if (typeof Notification === 'undefined') return 'unsupported';
+    return Notification.permission || 'default';
+  }
+  let _lastVaxRemindCheck = 0;
+  function maybeFireVaxReminders(now) {
+    if (now - _lastVaxRemindCheck < 30000) return;
+    _lastVaxRemindCheck = now;
+    const stage = getStage();
+    const age = STAGES[stage].days;
+    const due = vaxRemindersDue(age);
+    if (!due.length) return;
+    if (vaxNotifPermission() !== 'granted') return;
+    const dayKey = ymd(now);
+    let marks = {};
+    try { marks = JSON.parse(lsGet('bh_vremind_marks') || '{}') || {}; } catch (e) { marks = {}; }
+    const childId = activeChildId();
+    const fresh = due.filter(function (x) { return !marks[dayKey + '|' + childId + '|' + x.d.id + '|' + x.left]; });
+    if (!fresh.length) return;
+    const groups = {};
+    fresh.forEach(function (x) { (groups[x.left] = groups[x.left] || []).push(x); });
+    Object.keys(groups).forEach(function (k) {
+      const left = Number(k);
+      const list = groups[k];
+      const label = left === 0 ? '오늘' : 'D-' + left;
+      const names = list.slice(0, 4).map(function (x) { return vaxTitle(x.d); }).join(' · ') + (list.length > 4 ? ' 등 ' + list.length + '종' : '');
+      const when = vaxFmtDay(now + left * 86400000).replace(/\s*\(.*\)$/, '');
+      const body = getName() + ' · ' + label + ' 접종 시기 — ' + names + (left === 0 ? '' : ' · ' + when);
+      try {
+        new Notification('쑥쑥이 예방접종 알림', { body: body, tag: 'ssukssuki-vax-' + childId + '-' + left + '-' + dayKey });
+      } catch (e) { /* ignore */ }
+      toast('🔔 ' + label + ' 예방접종 알림 · ' + names);
+    });
+    fresh.forEach(function (x) { marks[dayKey + '|' + childId + '|' + x.d.id + '|' + x.left] = 1; });
+    lsSet('bh_vremind_marks', JSON.stringify(marks));
+  }
+
+  /* ---------- 📅 예방접종 일정 .ics 캘린더 파일 ---------- */
+  function icsEsc(s) {
+    return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+  function icsStamp(now) {
+    const d = new Date(now);
+    return d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) + 'T' + pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + pad2(d.getUTCSeconds()) + 'Z';
+  }
+  function icsDayAt(now, offsetDays) {
+    const d = new Date(now);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + offsetDays);
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  }
+  function vaxIcsEvents(stage, now) {
+    const age = STAGES[stage].days;
+    const upcoming = VAX_DOSES.filter(function (d) { return !vaxRecord(d.id) && d.start > age; })
+      .sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    const starts = [];
+    upcoming.forEach(function (d) { if (starts.indexOf(d.start) < 0) starts.push(d.start); });
+    const pick = starts.slice(0, 3);
+    return upcoming.filter(function (d) { return pick.indexOf(d.start) >= 0; })
+      .map(function (d) { return { d: d, left: d.start - age }; });
+  }
+  function buildVaxIcs(stage, now) {
+    const name = getName();
+    const events = vaxIcsEvents(stage, now);
+    const lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ssukssuki//Vaccination Schedule//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'X-WR-CALNAME:' + icsEsc(name + ' 예방접종 일정 · 쑥쑥이')
+    ];
+    events.forEach(function (ev) {
+      const d = ev.d;
+      const g = vaxGroup(d.group);
+      const start = icsDayAt(now, ev.left);
+      const end = icsDayAt(now, ev.left + 1);
+      lines.push(
+        'BEGIN:VEVENT',
+        'UID:ssukssuki-vax-' + d.id + '-' + start + '@ssukssuki',
+        'DTSTAMP:' + icsStamp(now),
+        'DTSTART;VALUE=DATE:' + start,
+        'DTEND;VALUE=DATE:' + end,
+        'SUMMARY:' + icsEsc('💉 ' + name + ' · ' + vaxTitle(d)),
+        'DESCRIPTION:' + icsEsc('질병관리청 표준예방접종 일정 · ' + g.label + ' · ' + d.note + ' · 생후 ' + d.start + '~' + d.end + '일'),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', 'DESCRIPTION:' + icsEsc('내일은 ' + vaxTitle(d) + ' 접종 시기예요'), 'END:VALARM',
+        'END:VEVENT'
+      );
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
+  function downloadVaxIcs(stage, now) {
+    const events = vaxIcsEvents(stage, now);
+    if (!events.length) { toast('다가오는 예방접종 일정이 없어요'); return; }
+    const ics = buildVaxIcs(stage, now);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'ssukssuki-vaccination.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 2000);
+    toast('📅 예방접종 일정 ' + events.length + '개를 캘린더 파일(.ics)로 준비했어요');
+  }
+
   function getUploadedPhotos() {
     const out = [];
     lsKeys().forEach(function (k) {
@@ -2127,9 +2430,125 @@
     });
     return out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   }
+  /* ---------- 📷 성장컷 앨범 꾸미기 — 스티커 · 프레임 · D+/개월 배지 ---------- */
+  const PHOTO_STICKERS = [
+    { id: 'none', label: '없음' },
+    { id: 'smile', label: '첫 미소' },
+    { id: 'd50', label: 'D+50' },
+    { id: 'baekil', label: '백일' },
+    { id: 'heart', label: '💛' },
+    { id: 'sparkle', label: '✨' }
+  ];
+  const PHOTO_FRAMES = [
+    { id: 'cream', label: '크림', color: '#F6F4EF', ink: '#1A1918' },
+    { id: 'sage', label: '세이지', color: '#5B6E58', ink: '#F6F4EF' },
+    { id: 'blush', label: '블러시', color: '#E7B6AE', ink: '#3A1E19' },
+    { id: 'sky', label: '스카이', color: '#9DBED6', ink: '#122633' },
+    { id: 'mono', label: '모노', color: '#1A1918', ink: '#F6F4EF' }
+  ];
+  function photoStickerLabel(id) { const s = PHOTO_STICKERS.find(function (x) { return x.id === id; }); return s ? s.label : ''; }
+  function photoFrame(id) { return PHOTO_FRAMES.find(function (x) { return x.id === id; }) || PHOTO_FRAMES[0]; }
+  function photoDecoOf(p) {
+    const d = p && p.deco && typeof p.deco === 'object' ? p.deco : {};
+    return {
+      frame: PHOTO_FRAMES.some(function (f) { return f.id === d.frame; }) ? d.frame : 'cream',
+      sticker: PHOTO_STICKERS.some(function (s) { return s.id === d.sticker; }) ? d.sticker : 'none',
+      badge: d.badge !== false
+    };
+  }
+  function photoDayNumber(stage, dateStr, now) {
+    const today = startOfToday(now || Date.now());
+    let d = today;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+    if (m) d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0).getTime();
+    const diff = Math.round((today - startOfToday(d)) / 86400000);
+    return Math.max(0, STAGES[stage].days - diff);
+  }
+  function photoAgeTag(stage, dateStr, now) {
+    const day = photoDayNumber(stage, dateStr, now);
+    return 'D+' + day + ' · ' + ageMonthsText(day);
+  }
+  function updatePhotoRecord(pid, patch) {
+    const raw = lsGet(ck(K.photoPrefix + pid));
+    if (!raw) return null;
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { return null; }
+    if (!rec) return null;
+    Object.assign(rec, patch);
+    lsSet(ck(K.photoPrefix + pid), JSON.stringify(rec));
+    return rec;
+  }
+  function photoDecoDataUrl(photo, stage) {
+    return new Promise(function (resolve, reject) {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const maxSide = 1080;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.round((img.naturalWidth || 1) * scale), h = Math.round((img.naturalHeight || 1) * scale);
+          const border = Math.max(10, Math.round(w * 0.035));
+          const c = document.createElement('canvas');
+          c.width = w + border * 2; c.height = h + border * 2;
+          const ctx = c.getContext('2d');
+          const deco = photoDecoOf(photo);
+          const fr = photoFrame(deco.frame);
+          ctx.fillStyle = fr.color; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, border, border, w, h);
+          if (deco.badge) {
+            const text = photoAgeTag(stage, photo.date);
+            const fs = Math.max(16, Math.round(c.width * 0.042));
+            ctx.font = '800 ' + fs + 'px Pretendard, "Noto Sans KR", sans-serif';
+            const tw = ctx.measureText(text).width;
+            const padX = Math.round(fs * 0.7), bh = Math.round(fs * 1.9);
+            const x = border + Math.round(c.width * 0.02), y = border + Math.round(c.width * 0.02);
+            ctx.fillStyle = fr.id === 'mono' ? '#F6F4EF' : '#1A1918';
+            snsRoundRect(ctx, x, y, tw + padX * 2, bh, bh / 2); ctx.fill();
+            ctx.fillStyle = fr.id === 'mono' ? '#1A1918' : '#F6F4EF';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText(text, x + padX, y + bh / 2 + 1);
+          }
+          if (deco.sticker !== 'none') {
+            const st = photoStickerLabel(deco.sticker);
+            const fs = Math.max(20, Math.round(c.width * 0.075));
+            ctx.font = '900 ' + fs + 'px Pretendard, "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            const sx = c.width / 2, sy = c.height - border - Math.round(c.height * 0.09);
+            const tw2 = ctx.measureText(st).width;
+            const ph = Math.round(fs * 1.5);
+            ctx.fillStyle = 'rgba(26,25,24,0.72)';
+            snsRoundRect(ctx, sx - tw2 / 2 - fs * 0.5, sy - ph / 2, tw2 + fs, ph, ph / 2); ctx.fill();
+            ctx.fillStyle = '#F6F4EF';
+            ctx.fillText(st, sx, sy + 1);
+          }
+          resolve(c.toDataURL('image/png'));
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { reject(new Error('decode')); };
+      img.src = photo.data;
+    });
+  }
+  function saveDecoratedPhoto(pid) {
+    const raw = pid ? lsGet(ck(K.photoPrefix + pid)) : null;
+    if (!raw) return;
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch (e) { return; }
+    if (!rec || !rec.data) return;
+    photoDecoDataUrl(rec, getStage()).then(function (dataUrl) {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'ssukssuki-photo-' + photoAgeTag(getStage(), rec.date).replace(/[^0-9A-Za-z가-힣]+/g, '_') + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('꾸민 성장컷을 PNG로 저장했어요');
+    }).catch(function () { toast('사진을 저장하지 못했어요 · 다시 시도해 주세요'); });
+  }
   function allPhotos() {
     const ups = getUploadedPhotos().map(function (p) {
-      return { id: p.id, tag: TAGS[p.tag] ? p.tag : 'smile', time: fmtTime(p.at || Date.now()), caption: p.caption || '방금 올린 사진', src: p.data, uploaded: true };
+      const at = p.at || Date.now();
+      const dateOk = typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date);
+      return {
+        id: p.id, tag: TAGS[p.tag] ? p.tag : 'smile', time: fmtTime(at), caption: p.caption || '방금 올린 사진', src: p.data, uploaded: true,
+        at: at, date: dateOk ? p.date : ymd(at), memo: typeof p.memo === 'string' ? p.memo : '', deco: photoDecoOf(p)
+      };
     });
     return ups.concat(SAMPLE_PHOTOS);
   }
@@ -2830,6 +3249,78 @@
     if (dot) dot.hidden = !connected;
   }
 
+  /* ⚙️ 홈 폴더 설정 모달 */
+  let tileModalBuilt = false;
+  function ensureTileModal() {
+    if (tileModalBuilt) return $('#tileModal');
+    const m = document.createElement('div');
+    m.className = 'modal';
+    m.id = 'tileModal';
+    m.hidden = true;
+    m.innerHTML = '<div class="modal-card tile-modal-card" role="dialog" aria-modal="true" aria-labelledby="tileModalTitle">' +
+        '<div class="modal-head"><h2 class="modal-title" id="tileModalTitle">⚙️ 홈 폴더 설정</h2>' +
+        '<button type="button" class="modal-x" id="tileModalClose" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button></div>' +
+        '<div class="modal-body" id="tileModalBody"></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) {
+      if (e.target === m) { closeTileModal(); return; }
+      if (e.target.closest('#tileModalClose') || e.target.closest('#tileModalDone')) { closeTileModal(); return; }
+      const tg = e.target.closest('[data-tile-toggle]');
+      if (tg) { toggleTile(tg.getAttribute('data-tile-toggle')); return; }
+      if (e.target.closest('[data-tile-all]')) {
+        saveHiddenTiles([]);
+        renderTileModal();
+        renderBoard();
+        toast('8개 폴더를 모두 켰어요');
+      }
+    });
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeTileModal(); });
+    tileModalBuilt = true;
+    return m;
+  }
+  function tileLabel(key) { return WIDGETS[key] ? WIDGETS[key].name : key; }
+  function renderTileModal() {
+    const body = $('#tileModalBody');
+    if (!body) return;
+    const hidden = hiddenTiles();
+    const rows = ORDER.newborn.map(function (k) {
+      const on = hidden.indexOf(k) < 0;
+      return '<button type="button" class="tile-toggle' + (on ? ' is-on' : '') + '" data-tile-toggle="' + k + '" aria-pressed="' + on + '">' +
+          '<span class="tile-toggle-name">' + esc(tileLabel(k)) + '</span>' +
+          '<span class="tile-toggle-state">' + (on ? '보임' : '숨김') + '</span>' +
+          '<span class="tile-switch" aria-hidden="true"></span>' +
+        '</button>';
+    }).join('');
+    body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 골라요 · 최소 1개는 켜 둬요. 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
+      '<div class="tile-toggle-list">' + rows + '</div>' +
+      '<div class="cf-actions"><button type="button" class="btn btn-soft" data-tile-all>전체 켜기</button>' +
+      '<button type="button" class="btn btn-primary" id="tileModalDone">완료</button></div>';
+  }
+  function toggleTile(key) {
+    const hidden = hiddenTiles();
+    const i = hidden.indexOf(key);
+    if (i >= 0) hidden.splice(i, 1);
+    else {
+      if (hidden.length >= ORDER.newborn.length - 1) { toast('최소 1개 폴더는 보여 줘야 해요'); return; }
+      hidden.push(key);
+    }
+    saveHiddenTiles(hidden);
+    renderTileModal();
+    renderBoard();
+    toast(tileLabel(key) + (hidden.indexOf(key) >= 0 ? ' 폴더를 숨겼어요' : ' 폴더를 켰어요'));
+  }
+  function openTileModal() {
+    const m = ensureTileModal();
+    renderTileModal();
+    m.hidden = false;
+    const c = m.querySelector('.modal-card'); if (c) c.scrollTop = 0;
+    const closeBtn = $('#tileModalClose'); if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
+  function closeTileModal() {
+    const m = $('#tileModal');
+    if (m) m.hidden = true;
+  }
+
   function updateStatus() {
     const now = Date.now();
     const stage = getStage();
@@ -2850,6 +3341,7 @@
       }
     }
     checkMedAlerts(now);
+    maybeFireVaxReminders(now);
     const tileMedBadge = document.querySelector('#board [data-med-tile-badge]');
     if (tileMedBadge) {
       const mb = medTileBadge(now);
@@ -2923,9 +3415,10 @@
       photos.forEach(function (p) { if (counts[p.tag] != null) counts[p.tag]++; });
       const topTag = TAG_ORDER.slice().sort(function (a, b) { return counts[b] - counts[a]; })[0];
       const cover = photos[0];
+      const photoAge = snsDDay(stage) + ' · ' + ageMonthsText(STAGES[stage].days);
       return {
-        big: String(photos.length), unit: '컷', obj: 'photo', photo: cover ? cover.src : '/assets/trend-photo-2.jpg',
-        aria: '오늘 성장컷 ' + photos.length + '컷, #' + (TAGS[topTag] || '웃는얼굴') + ' 무드'
+        big: String(photos.length), unit: '컷', age: photoAge, obj: 'photo', photo: cover ? cover.src : '/assets/trend-photo-2.jpg',
+        aria: '오늘 성장컷 ' + photos.length + '컷, ' + photoAge + ', #' + (TAGS[topTag] || '웃는얼굴') + ' 무드'
       };
     }
     if (key === 'sound') {
@@ -2956,6 +3449,13 @@
       if (v.overdue.length) aria += ', 지난 일정 ' + v.overdue.length + '종 확인 필요';
       return { big: v.tileBig, unit: v.tileUnit, icon: 'i-syringe', gauge: v.pct, sub: v.sub, subShort: v.subShort, chips: v.chips, aria: aria };
     }
+    if (key === 'checkup') {
+      const c = checkupSummary(stage, now);
+      const ct = checkupTileContent(c);
+      let aria = '영유아·치아검진, ' + ct.big + ' ' + ct.unit + ', 지금 대상 ' + c.due.length + '건, 완료 ' + c.doneExpected + '/' + c.expected.length + '건';
+      if (c.overdue.length) aria += ', 지난 일정 ' + c.overdue.length + '건 확인 필요';
+      return { big: ct.big, unit: ct.unit, icon: 'i-shield', gauge: ct.pct, sub: ct.sub, subShort: ct.subShort, chips: ct.chips, aria: aria };
+    }
     // sns
     const dday = snsDDay(stage);
     const ddayAge = ageMonthsText(STAGES[stage].days);
@@ -2980,6 +3480,7 @@
   function tileMaterial(key, stage, isHero) {
     if (isHero) return 'mat-obsidian';
     if (key === 'diaper') return 'mat-sage';
+    if (key === 'checkup') return 'mat-sage';
     if (key === 'vaccine') return 'mat-limestone';
     if (key === 'food') return 'mat-terracotta';
     if (key === 'hospital') return 'mat-limestone';
@@ -2989,16 +3490,54 @@
     return 'mat-porcelain';
   }
 
+  /* ⚙️ 홈 폴더 설정 — 숨긴 타일은 홈 그리드에서 빠지고 남은 타일이 빈칸 없이 채워진다 */
+  function hiddenTiles() {
+    let arr = null;
+    try { arr = JSON.parse(lsGet('bh_tiles_hidden') || '[]'); } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (k) { return ORDER.newborn.indexOf(k) >= 0; });
+  }
+  function saveHiddenTiles(arr) { lsSet('bh_tiles_hidden', JSON.stringify(arr)); }
+  function visibleOrder(stage) {
+    const hidden = hiddenTiles();
+    const full = ORDER[stage];
+    let list = full.filter(function (k) { return hidden.indexOf(k) < 0; });
+    if (!list.length) list = [full[0]];
+    return list;
+  }
+  function tileFlowClasses(visible, heroKey) {
+    const out = {};
+    const desktop = window.innerWidth >= 900;
+    const rest = visible.filter(function (k) { return k !== heroKey; });
+    function add(k, c) { if (!k) return; out[k] = (out[k] ? out[k] + ' ' : '') + c; }
+    if (!desktop) {
+      if (rest.length % 2 === 1) add(rest[rest.length - 1], 'is-wide');
+    } else {
+      const n = rest.length;
+      const r = n % 4;
+      if (r === 1) add(rest[n - 1], 'is-full');
+      else if (r === 2) { add(rest[n - 2], 'is-wide'); add(rest[n - 1], 'is-wide'); }
+      else if (r === 3) add(rest[n - 1], 'is-wide');
+    }
+    return out;
+  }
+
   function renderBoard() {
     const stage = getStage();
     const now = Date.now();
     const day = computeDay(stage, now);
-    const order = ORDER[stage];
+    const heroKey = ORDER[stage][0];
+    const order = visibleOrder(stage);
+    const hasHero = order.indexOf(heroKey) >= 0;
+    const flowCls = tileFlowClasses(order, heroKey);
     const board = $('#board');
     board.dataset.stage = stage;
+    board.classList.add('flow');
+    board.classList.toggle('has-hero', hasHero);
     board.innerHTML = order.map(function (key, idx) {
       const w = WIDGETS[key];
-      const isHero = idx === 0;
+      const isHero = key === heroKey;
+      const extraCls = flowCls[key] ? ' ' + flowCls[key] : '';
       const c = widgetContent(key, stage, day, now, isHero);
       const mat = tileMaterial(key, stage, isHero);
       const ariaLabel = esc(w.name + ' 위젯 열기. ' + c.aria);
@@ -3028,7 +3567,7 @@
         : '';
       const ageHtml = c.age ? '<span class="w-age">' + esc(c.age) + '</span>' : '';
       if (isHero) {
-        return '<div class="widget objet ' + mat + ' is-hero" data-widget="' + key + '" data-hero="1" role="group" aria-label="' + esc(w.name + ' 위젯') + '">' +
+        return '<div class="widget objet ' + mat + ' is-hero' + extraCls + '" data-widget="' + key + '" data-hero="1" role="group" aria-label="' + esc(w.name + ' 위젯') + '">' +
           '<button type="button" class="w-hit" data-hero-open="1" aria-label="' + ariaLabel + '"></button>' +
           '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span>' +
             (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
@@ -3039,7 +3578,7 @@
           gaugeHtml +
         '</div>';
       }
-      return '<button type="button" class="widget objet ' + mat + (c.sfxPlaying ? ' is-playing' : '') + '" data-widget="' + key + '" aria-label="' + ariaLabel + '">' +
+      return '<button type="button" class="widget objet ' + mat + (c.sfxPlaying ? ' is-playing' : '') + extraCls + '" data-widget="' + key + '" aria-label="' + ariaLabel + '">' +
         '<span class="w-top"><span class="w-name">' + esc(w.name) + '</span>' +
           (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
         '</span>' +
@@ -4084,6 +4623,40 @@
     return '<li class="allergy-item' + cls + '">' + head + body + '</li>';
   }
 
+  /* ---------- 단계별 이유식 레시피 (초기·중기·후기·완료기) ---------- */
+  const FOOD_RECIPES = [
+    { id: 'early', label: '초기', months: '4~6개월', items: [
+      ['쌀미음 10배죽', '쌀 10g + 물 100ml · 10~15분 끓여 체에 거르거나 곱게 갈아요.'],
+      ['애호박 미음', '애호박을 푹 삶아 간 것 1숟갈 + 쌀미음 2숟갈.'],
+      ['사과 퓨레', '껍질 벗긴 사과를 삶아 곱게 갈아 20g 간식으로.'] ] },
+    { id: 'mid', label: '중기', months: '7~8개월', items: [
+      ['쌀 7배죽 + 닭고기', '쌀 15g + 물 100ml · 닭고기 푹 삶아 으깨 토핑으로 올려요.'],
+      ['고구마 · 브로콜리', '부드럽게 으깬 2mm 입자로 · 새 재료는 3일 간격.'],
+      ['소고기 미음', '철분 보충 · 푹 삶아 곱게 갈아 쌀미음에 섞어요.'] ] },
+    { id: 'late', label: '후기', months: '9~11개월', items: [
+      ['쌀 5배죽 + 연두부', '5mm 입자 · 한입 크기로 으깨 씹는 연습을 시작해요.'],
+      ['생선 살', '가시를 제거하고 잘게 부숴 쌀죽에 섞어요.'],
+      ['달걀 노른자', '완숙 후 잘게 부숴 3일 간격으로 반응을 살펴요.'] ] },
+    { id: 'done', label: '완료기', months: '12개월~', items: [
+      ['진밥 + 국', '어른 밥보다 무르게 · 간은 아주 약하게 맞춰요.'],
+      ['핑거푸드', '한입 크기로 잘라 스스로 집어 먹는 연습을 해요.'],
+      ['우유 · 달걀 흰자', '소량부터 천천히 반응을 살피며 늘려요.'] ] }
+  ];
+  let foodRecipeTab = 'early';
+  function foodRecipeHtml() {
+    const tab = FOOD_RECIPES.some(function (r) { return r.id === foodRecipeTab; }) ? foodRecipeTab : 'early';
+    const cur = FOOD_RECIPES.find(function (r) { return r.id === tab; });
+    return '<h3 class="sect-title">단계별 이유식 레시피 <span>초기 · 중기 · 후기 · 완료기</span></h3>' +
+      '<div class="filter-row food-recipe-tabs" role="group" aria-label="이유식 단계 선택">' +
+      FOOD_RECIPES.map(function (r) {
+        return '<button type="button" class="filter-chip" data-act="food-recipe" data-step="' + r.id + '" aria-pressed="' + (r.id === tab) + '">' + esc(r.label) + ' <small>' + esc(r.months) + '</small></button>';
+      }).join('') + '</div>' +
+      '<div class="recipe-list">' +
+      cur.items.map(function (it, i) {
+        return '<div class="recipe"><span class="r-step">' + (i + 1) + '</span><div><b>' + esc(it[0]) + '</b><span>' + esc(it[1]) + '</span></div></div>';
+      }).join('') + '</div>';
+  }
+
   function buildFoodAction(stage, day, now) {
     if (stage === 'newborn') {
       const left = STAGES.solids.days - STAGES.newborn.days;
@@ -4142,11 +4715,7 @@
         '<p>오늘 3끼 중 <strong>' + done + '끼 완료</strong>. 초기 이유식은 묽은 10배죽에서 시작해 아이 반응에 맞춰 천천히 되직하게 해요.</p>' +
       '</div>' +
       nightHintHtml() +
-      '<div class="recipe-list">' +
-        '<div class="recipe"><span class="r-step">1</span><div><b>쌀미음 10배죽</b><span>쌀 10g + 물 100ml를 10~15분 끓여 체에 거르거나 곱게 갈아요.</span></div></div>' +
-        '<div class="recipe"><span class="r-step">2</span><div><b>애호박 미음</b><span>애호박을 잘게 썰어 푹 삶아 간 뒤 쌀미음 2숟갈에 1숟갈 섞어요.</span></div></div>' +
-        '<div class="recipe"><span class="r-step">3</span><div><b>사과 퓨레</b><span>껍질을 벗겨 삶아 부드럽게 갈아 20g만 간식으로 줘요.</span></div></div>' +
-      '</div>' +
+      foodRecipeHtml() +
       '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>새 재료는 3일 간격으로 하나씩! 발진·구토·설사가 있으면 바로 멈추고 소아과에 상담하세요.</span></div>';
   }
 
@@ -4637,7 +5206,147 @@
       '</section>';
   }
 
+  function vaxFolderTabsHtml() {
+    const on = vaxFolder === 'checkup';
+    return '<div class="vax-folder-tabs" role="tablist" aria-label="예방접종 · 검진 폴더">' +
+        '<button type="button" role="tab" class="vax-folder-tab' + (!on ? ' is-active' : '') + '" data-act="vax-folder" data-folder="vax" aria-selected="' + (!on) + '">💉 필수예방접종</button>' +
+        '<button type="button" role="tab" class="vax-folder-tab' + (on ? ' is-active' : '') + '" data-act="vax-folder" data-folder="checkup" aria-selected="' + on + '">🩺 영유아·치아검진</button>' +
+      '</div>';
+  }
+
+  function vaxImminentHtml(age, now) {
+    const items = vaxImminentItems(age);
+    if (!items.length) return '';
+    const minLeft = items[0].start - age;
+    const same = items.filter(function (d) { return d.start === items[0].start; });
+    const names = same.slice(0, 5).map(vaxTitle).join(' · ') + (same.length > 5 ? ' 등 ' + same.length + '종' : '');
+    const g = vaxGroup(same[0].group);
+    const day = vaxFmtDay(now + minLeft * 86400000);
+    return '<div class="vax-imminent" role="status" aria-live="polite">' +
+        '<b>🔔 ' + (minLeft === 0 ? '오늘' : 'D-' + minLeft) + ' 접종 시기 임박 · ' + esc(g.label) + '</b>' +
+        '<span>' + esc(names) + '</span>' +
+        '<span>' + esc(day) + ' · 생후 ' + same[0].start + '일 — 접종 수첩과 예방접종도우미 기록을 챙겨 주세요.</span>' +
+      '</div>';
+  }
+
+  function vaxRemindCardHtml(now) {
+    const st = vaxRemindSettings();
+    const perm = vaxNotifPermission();
+    let permText, permBtn = '';
+    if (perm === 'granted') permText = '알림 권한 켜짐';
+    else if (perm === 'denied') permText = '알림 차단됨';
+    else if (perm === 'unsupported') permText = '이 브라우저는 알림 미지원';
+    else {
+      permText = '알림 권한 필요';
+      permBtn = '<button type="button" class="btn btn-soft btn-sm" data-act="vax-remind-perm">알림 허용</button>';
+    }
+    const note = perm === 'granted'
+      ? '켜 둔 시점(D-7 · D-3 · 당일)에 다가오는 접종을 브라우저 알림과 화면 배너로 알려드려요.'
+      : '알림 권한을 허용하면 켜 둔 시점(D-7 · D-3 · 당일)에 브라우저 알림으로 알려드려요. 화면 배너는 D-7 이내이면 언제든 표시돼요.';
+    return '<section class="vax-remind" aria-label="예방접종 시기 미리 알림">' +
+        '<div class="vax-remind-head"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg><b>예방접종 시기 미리 알림</b><span class="vax-remind-perm">' + esc(permText) + '</span></div>' +
+        '<div class="vax-remind-toggles" role="group" aria-label="알림 시점 토글">' +
+          '<button type="button" class="vax-rem-chip" data-act="vax-remind-toggle" data-offset="7" aria-pressed="' + st.d7 + '">D-7 알림</button>' +
+          '<button type="button" class="vax-rem-chip" data-act="vax-remind-toggle" data-offset="3" aria-pressed="' + st.d3 + '">D-3 알림</button>' +
+          '<button type="button" class="vax-rem-chip" data-act="vax-remind-toggle" data-offset="0" aria-pressed="' + st.d0 + '">당일 알림</button>' +
+        '</div>' +
+        '<p class="vax-rem-note">' + esc(note) + '</p>' +
+        '<div class="vax-rem-actions">' +
+          '<button type="button" class="btn btn-soft btn-sm vax-ics-btn" data-act="vax-ics">📅 캘린더 알림 추가</button>' +
+          permBtn +
+        '</div>' +
+      '</section>';
+  }
+
+  function checkupSummaryCardHtml(s) {
+    const dueN = s.due.length, overdueN = s.overdue.length;
+    let eyebrow, badge, title, names, when;
+    if (dueN) {
+      eyebrow = '지금 검진 대상';
+      badge = s.due[0].d.round;
+      title = s.due[0].d.name + (dueN > 1 ? ' 외 ' + (dueN - 1) + '건' : '');
+      names = s.due.map(function (x) { return x.d.period; }).join(' · ');
+      when = '검진 기한 ' + vaxFmtDate(ymd(s.due[0].endDate)) + ' · 지금 받을 수 있어요';
+    } else if (s.nextUp) {
+      eyebrow = '다음 검진 시기';
+      badge = 'D-' + s.nextUp.diff;
+      title = s.nextUp.d.name;
+      names = s.nextUp.d.period;
+      when = vaxFmtDay(s.nextUp.date) + '부터 · 생후 ' + s.nextUp.d.start + '일';
+    } else {
+      eyebrow = '영유아·치아검진';
+      badge = '완료';
+      title = overdueN ? '기록 없는 지난 검진을 확인해 주세요' : '표준 검진 시기를 모두 마쳤어요';
+      names = '영유아 건강검진 1~8차 · 영유아 구강검진 1~4차';
+      when = '다음 검진 시기는 소아과·보건소 안내를 받아요.';
+    }
+    return '<section class="vax-sum chk-sum" aria-label="영유아·치아검진 요약">' +
+        '<div class="vax-sum-top">' +
+          '<span class="vax-sum-eyebrow"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg>' + esc(eyebrow) + '</span>' +
+          '<span class="vax-sum-dday">' + esc(badge) + '</span>' +
+        '</div>' +
+        '<b class="vax-sum-title">' + esc(title) + '</b>' +
+        '<p class="vax-sum-names">' + esc(names) + '</p>' +
+        '<p class="vax-sum-when">' + esc(when) + '</p>' +
+        '<div class="vax-sum-cells">' +
+          '<div class="vax-cell"><span>지금 대상</span><b>' + dueN + '<small>건</small></b></div>' +
+          '<div class="vax-cell"><span>완료</span><b>' + s.doneExpected + '<small>/' + s.expected.length + '건</small></b></div>' +
+          '<div class="vax-cell' + (overdueN ? ' is-warn' : '') + '"><span>지난 일정</span><b>' + overdueN + '<small>건</small></b></div>' +
+        '</div>' +
+      '</section>';
+  }
+
+  /* 월령별 발달 상태 체크 — 현재 아이 월령에 맞는 항목을 자동 강조 */
+  const DEV_CHECK = {
+    newborn: [
+      { domain: '대근육', items: ['엎드렸을 때 고개를 잠깐 들 수 있어요', '팔다리를 활발하게 움직여요'] },
+      { domain: '소근육', items: ['손을 입 가까이 가져가요', '엄마 손가락을 잡아요'] },
+      { domain: '언어', items: ['옹알이(아·우)로 소리를 내요', '큰 소리에 반응해요'] },
+      { domain: '사회성', items: ['눈을 맞추고 미소로 반응해요', '안아 주면 차분해져요'] }
+    ],
+    solids: [
+      { domain: '대근육', items: ['도움 없이 앉아 있을 수 있어요', '배 밀고 기거나 네발로 기어요'] },
+      { domain: '소근육', items: ['물건을 한 손에서 다른 손으로 옮겨요', '붙잡고 일어서려 해요'] },
+      { domain: '언어', items: ['“아아·바바” 옹알이를 해요', '이름을 부르면 고개를 돌려요'] },
+      { domain: '사회성', items: ['낯가림을 시작해요', '까꿍 놀이에 웃어요'] }
+    ],
+    toddler: [
+      { domain: '대근육', items: ['혼자서 잘 걸어요', '공을 발로 차거나 계단을 기어 올라가요'] },
+      { domain: '소근육', items: ['크레용으로 끄적일 수 있어요', '블록을 2~3개 쌓아요'] },
+      { domain: '언어', items: ['엄마·아빠 같은 단어를 말해요', '간단한 지시를 이해해요'] },
+      { domain: '사회성', items: ['손짓·몸짓으로 원하는 걸 표현해요', '다른 아이에게 관심을 보여요'] }
+    ]
+  };
+  function devCheckHtml(stage) {
+    const dev = DEV_CHECK[stage] || DEV_CHECK.newborn;
+    return '<h3 class="sect-title">' + esc(getName()) + ' 월령 발달 체크 <span>' + esc(STAGES[stage].ageLine) + ' · ' + esc(ageMonthsText(STAGES[stage].days)) + ' 자동 강조</span></h3>' +
+      '<div class="dev-check" role="list" aria-label="월령별 발달 상태 체크">' +
+      dev.map(function (g) {
+        return '<div class="dev-row is-current" role="listitem"><span class="dev-domain">' + esc(g.domain) + '</span>' +
+            '<ul class="dev-items">' + g.items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+      }).join('') +
+      '</div>' +
+      '<p class="fine">발달은 아이마다 속도가 달라요 · 체크는 참고용이고, 걱정되는 점은 영유아 검진에서 꼭 상담해 주세요.</p>';
+  }
+
+  function buildCheckupAction(stage, now) {
+    const s = checkupSummary(stage, now);
+    const nowT = now || Date.now();
+    const health = s.list.filter(function (x) { return x.d.kind === 'health'; });
+    const oral = s.list.filter(function (x) { return x.d.kind === 'oral'; });
+    const doneHealth = health.filter(function (x) { return x.state === 'done'; }).length;
+    const doneOral = oral.filter(function (x) { return x.state === 'done'; }).length;
+    return checkupSummaryCardHtml(s) +
+      devCheckHtml(stage) +
+      '<h3 class="sect-title">영유아 건강검진 <span>1~8차 · 완료 ' + doneHealth + '/' + health.length + '</span></h3>' +
+      '<ul class="vax-list">' + health.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
+      '<h3 class="sect-title">영유아 구강(치아)검진 <span>1~4차 · 완료 ' + doneOral + '/' + oral.length + '</span></h3>' +
+      '<ul class="vax-list">' + oral.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
+      '<p class="fine">영유아 건강검진은 국가 건강검진으로 권장 시기에 맞춰 받아요 · 영유아 구강검진은 18개월 이후 30개월마다 이어서 받아요. 정확한 검진 가능 기간과 문진표는 국민건강보험공단·소아과·치과에서 확인해 주세요.</p>';
+  }
+
   function buildVaccineAction(stage, day, now) {
+    if (vaxFolder === 'checkup') return vaxFolderTabsHtml() + buildCheckupAction(stage, now);
     const s = vaxSummary(stage, now);
     const filter = (vaxFilter === 'all' || vaxFilter === 'done') ? vaxFilter : 'upcoming';
     const chips =
@@ -4683,13 +5392,40 @@
       if (!parts.length) parts.push('<p class="empty">다가오는 접종이 없어요.</p>');
       body = parts.join('');
     }
-    return vaxSummaryCardHtml(s) +
+    return vaxFolderTabsHtml() + vaxSummaryCardHtml(s) +
+      vaxImminentHtml(s.age, now) +
+      vaxRemindCardHtml(now) +
       '<div class="filter-row vax-tabs" role="group" aria-label="예방접종 목록 필터">' + chips + '</div>' +
       body +
       '<p class="fine">질병관리청 국가필수예방접종(NIP) 표준예방접종 일정 기준이에요 · 아이마다 접종 시기와 백신 종류(혼합백신 · RV1/RV5 · 일본뇌염 불활성화/약독화)는 소아과에서 확인해 주세요.</p>';
   }
 
+  function buildCheckupGuide(stage, now) {
+    const s = checkupSummary(stage, now);
+    const name = getName();
+    const dev = DEV_CHECK[stage] || DEV_CHECK.newborn;
+    let lead;
+    if (s.due.length) lead = '지금 ' + esc(name) + '는 <strong>' + esc(STAGES[stage].ageLine) + '</strong> · <strong>' + esc(s.due[0].d.name) + '</strong> 대상 시기예요 (' + esc(s.due[0].d.period) + '). 검진 기한은 ' + esc(vaxFmtDate(ymd(s.due[0].endDate))) + '까지예요.';
+    else if (s.nextUp) lead = '다음 검진은 <strong>' + esc(s.nextUp.d.name) + '</strong> · ' + esc(s.nextUp.d.period) + ' · ' + esc(vaxFmtDay(s.nextUp.date)) + '부터예요 (D-' + s.nextUp.diff + ').';
+    else lead = '지금은 남은 검진 일정을 모두 마쳤어요.';
+    return '<div class="ai-card">' +
+        '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><b>영유아 검진 · 구강검진 준비</b></div>' +
+        '<p>' + lead + '</p>' +
+        '<p>검진 당일에는 아이 건강수첩, 예방접종 수첩, 문진표를 챙기고 평소 수면·수유·식사·배변을 메모해 가면 좋아요.</p>' +
+      '</div>' +
+      '<h3 class="sect-title">검진 전 이렇게 챙겨요 <span>국가 무료 건강검진</span></h3>' +
+      '<div class="recipe-list">' +
+        '<div class="recipe"><span class="r-step">1</span><div><b>건강수첩 · 문진표</b><span>문진표는 검진기관에서 받거나 건강보험공단에서 미리 작성할 수 있어요.</span></div></div>' +
+        '<div class="recipe"><span class="r-step">2</span><div><b>성장 · 발달 확인</b><span>키·몸무게·머리둘레를 재고 발달 선별검사를 함께 해요. 궁금한 점은 메모해 가서 물어보세요.</span></div></div>' +
+        '<div class="recipe"><span class="r-step">3</span><div><b>구강검진</b><span>치아 상태와 칫솔질 습관을 확인해요. 18개월 이후 30개월마다 이어서 받아요.</span></div></div>' +
+      '</div>' +
+      '<div class="vax-nip"><div class="vax-nip-txt"><b>국민건강보험공단</b><span>영유아 검진 기간 조회 · 검진기관 찾기</span></div>' +
+        '<a class="btn btn-sm btn-soft" href="https://www.nhis.or.kr" target="_blank" rel="noopener noreferrer">공단 홈페이지</a></div>' +
+      '<p class="fine">참고용 안내예요 · 검진 시기와 항목은 국민건강보험공단과 검진기관 안내를 확인해 주세요.</p>';
+  }
+
   function buildVaccineGuide(stage, day, now) {
+    if (vaxFolder === 'checkup') return buildCheckupGuide(stage, now);
     const s = vaxSummary(stage, now);
     const t = getLastTemp(now);
     const ts = tempStatus(t.value);
@@ -4772,39 +5508,101 @@
   }
 
   /* ---------- Photo action & guide ---------- */
-  function buildPhotoAction(stage, day, now) {
-    const photos = allPhotos();
-    const counts = { all: photos.length, smile: 0, ootd: 0, roll: 0, afterfeed: 0 };
-    photos.forEach(function (p) { if (counts[p.tag] != null) counts[p.tag]++; });
-    const shown = photoFilter === 'all' ? photos : photos.filter(function (p) { return p.tag === photoFilter; });
-    const filters = ['all', 'smile', 'ootd', 'roll', 'afterfeed'].map(function (f) {
-      return '<button type="button" class="filter-chip" data-act="filter" data-filter="' + f + '" aria-pressed="' + (photoFilter === f) + '">' + (f === 'all' ? '' : '#') + esc(TAGS[f]) + ' ' + counts[f] + '</button>';
-    }).join('');
-    const grid = shown.length ? shown.map(function (p) {
-      const tagLabel = TAGS[p.tag];
-      return '<figure class="photo-card">' +
+  function photoCardHtml(p, stage, now) {
+    const tagLabel = TAGS[p.tag] || TAGS.smile;
+    if (!p.uploaded) {
+      return '<figure class="photo-card is-sample">' +
           '<img src="' + p.src + '" alt="' + esc(tagLabel + ' 사진 · ' + p.time + ' · ' + p.caption) + '">' +
           '<figcaption class="photo-cap">' +
             '<div class="photo-meta"><span class="photo-tag">#' + esc(tagLabel) + '</span><span class="photo-time">' + esc(p.time) + '</span></div>' +
             '<div class="photo-note">' + esc(p.caption) + '</div>' +
-            (p.uploaded ? '<div class="photo-actions">' +
-              '<button type="button" class="photo-tag-btn" data-act="photo-tag" data-photo="' + esc(p.id) + '">태그 바꾸기 · #' + esc(tagLabel) + '</button>' +
-              '<button type="button" class="photo-del-btn" data-act="photo-del" data-photo="' + esc(p.id) + '" aria-label="' + esc('이 사진 삭제 · ' + p.caption + ' · ' + p.time) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>삭제</button>' +
-            '</div>' : '') +
           '</figcaption>' +
         '</figure>';
-    }).join('') : '<p class="empty">이 태그의 사진이 아직 없어요. 사진을 추가하거나 다른 태그를 골라 보세요.</p>';
+    }
+    const deco = photoDecoOf(p);
+    const ageTag = photoAgeTag(stage, p.date, now);
+    const sticker = deco.sticker !== 'none' ? photoStickerLabel(deco.sticker) : '';
+    const pid = esc(p.id);
+    return '<figure class="photo-card has-deco" data-photo-card="' + pid + '">' +
+        '<div class="photo-frame pframe-' + deco.frame + '" data-photo-frame="' + pid + '">' +
+          '<img src="' + p.src + '" alt="' + esc(tagLabel + ' 사진 · ' + p.date + ' · ' + p.caption) + '">' +
+          (deco.badge ? '<span class="photo-badge">' + esc(ageTag) + '</span>' : '') +
+          (sticker ? '<span class="photo-sticker">' + esc(sticker) + '</span>' : '') +
+        '</div>' +
+        '<figcaption class="photo-cap">' +
+          '<div class="photo-meta"><span class="photo-tag">#' + esc(tagLabel) + '</span><span class="photo-time">' + esc(p.date) + '</span></div>' +
+          '<div class="photo-age-line">' + esc(ageTag) + '</div>' +
+          (p.memo ? '<div class="photo-note">📝 ' + esc(p.memo) + '</div>' : '<div class="photo-note photo-caption">' + esc(p.caption) + '</div>') +
+          '<div class="photo-editor">' +
+            '<div class="pe-row">' +
+              '<label class="pe-field"><span>촬영일</span><input type="date" id="pd-' + pid + '" class="pe-input" data-photo-date="' + pid + '" aria-label="촬영일 선택" value="' + esc(p.date) + '" max="' + ymd(now) + '"></label>' +
+              '<label class="pe-field pe-grow"><span>메모</span><input type="text" id="pm-' + pid + '" class="pe-input" data-photo-memo="' + pid + '" maxlength="60" placeholder="예: 첫 뒤집기 · 50일" value="' + esc(p.memo) + '"></label>' +
+            '</div>' +
+            '<div class="pe-chips-row"><span class="pe-label">배지</span>' +
+              '<button type="button" class="pe-chip' + (deco.badge ? ' is-on' : '') + '" data-act="photo-badge" data-photo="' + pid + '" aria-pressed="' + deco.badge + '">D+일수 · 개월수</button>' +
+            '</div>' +
+            '<div class="pe-chips-row"><span class="pe-label">스티커</span>' +
+              PHOTO_STICKERS.map(function (s) {
+                return '<button type="button" class="pe-chip' + (deco.sticker === s.id ? ' is-on' : '') + '" data-act="photo-sticker" data-photo="' + pid + '" data-sticker="' + s.id + '" aria-pressed="' + (deco.sticker === s.id) + '">' + esc(s.label) + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="pe-chips-row"><span class="pe-label">프레임</span>' +
+              PHOTO_FRAMES.map(function (f) {
+                return '<button type="button" class="pe-swatch' + (deco.frame === f.id ? ' is-on' : '') + '" data-act="photo-frame" data-photo="' + pid + '" data-frame="' + f.id + '" aria-pressed="' + (deco.frame === f.id) + '" aria-label="' + esc(f.label + ' 프레임') + '"><i style="background:' + f.color + '"></i>' + esc(f.label) + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="photo-actions">' +
+              '<button type="button" class="btn btn-soft btn-sm photo-save-btn" data-act="photo-decorate-save" data-photo="' + pid + '">⬇️ 꾸민 사진 저장</button>' +
+              '<div class="photo-row-btns">' +
+                '<button type="button" class="photo-tag-btn" data-act="photo-tag" data-photo="' + pid + '">태그 바꾸기 · #' + esc(tagLabel) + '</button>' +
+                '<button type="button" class="photo-del-btn" data-act="photo-del" data-photo="' + pid + '" aria-label="' + esc('이 사진 삭제 · ' + p.caption + ' · ' + p.date) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>삭제</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</figcaption>' +
+      '</figure>';
+  }
+
+  function buildPhotoAction(stage, day, now) {
+    const photos = allPhotos();
+    const counts = { all: photos.length, smile: 0, ootd: 0, roll: 0, afterfeed: 0 };
+    photos.forEach(function (p) { if (counts[p.tag] != null) counts[p.tag]++; });
+    const ageLabels = [];
+    photos.forEach(function (p) {
+      if (!p.uploaded) return;
+      const lbl = ageMonthsText(photoDayNumber(stage, p.date, now));
+      if (ageLabels.indexOf(lbl) < 0) ageLabels.push(lbl);
+    });
+    if (photoAgeFilter !== 'all' && ageLabels.indexOf(photoAgeFilter) < 0) photoAgeFilter = 'all';
+    const shown = photos.filter(function (p) {
+      if (photoFilter !== 'all' && p.tag !== photoFilter) return false;
+      if (photoAgeFilter !== 'all') {
+        if (!p.uploaded) return false;
+        if (ageMonthsText(photoDayNumber(stage, p.date, now)) !== photoAgeFilter) return false;
+      }
+      return true;
+    });
+    const filters = ['all', 'smile', 'ootd', 'roll', 'afterfeed'].map(function (f) {
+      return '<button type="button" class="filter-chip" data-act="filter" data-filter="' + f + '" aria-pressed="' + (photoFilter === f) + '">' + (f === 'all' ? '' : '#') + esc(TAGS[f]) + ' ' + counts[f] + '</button>';
+    }).join('');
+    const ageFilters = ['all'].concat(ageLabels).map(function (a) {
+      return '<button type="button" class="filter-chip" data-act="photo-age-filter" data-age="' + esc(a) + '" aria-pressed="' + (photoAgeFilter === a) + '">' + (a === 'all' ? '월령 전체' : esc(a)) + '</button>';
+    }).join('');
+    const grid = shown.length ? shown.map(function (p) { return photoCardHtml(p, stage, now); }).join('') : '<p class="empty">이 조건의 사진이 아직 없어요. 사진을 추가하거나 다른 필터를 골라 보세요.</p>';
     const pickIds = ['look-ootd', (LOOKBOOK[stage] && LOOKBOOK[stage][0]) ? LOOKBOOK[stage][0].id : ''].filter(Boolean);
     return '<h3 class="sect-title">MZ 육아 픽 무드 <span>하트 탭 = 1초 북마크</span></h3>' +
       lookbookHtml(stage, pickIds) +
       '<div class="photo-head"><b>오늘의 성장컷</b><span>오늘 ' + photos.length + '컷 · AI 자동 정리</span></div>' +
       pongPhotoCardHtml(stage) +
-      '<div class="filter-row" role="group" aria-label="사진 태그 필터">' + filters + '</div>' +
-      (uploadError ? '<p class="upload-error" role="alert">' + esc(uploadError) + '</p>' : '') +
-      '<label class="btn btn-soft btn-block upload-btn" for="photoInput">' +
-        '<svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>오늘 성장컷 추가하기' +
-      '</label>' +
+      '<div class="photo-pick-row">' +
+        '<label class="btn btn-primary upload-btn" for="photoCameraInput">📷 바로 찍기</label>' +
+        '<label class="btn btn-soft upload-btn" for="photoInput">🖼️ 사진 올리기</label>' +
+      '</div>' +
+      '<input type="file" id="photoCameraInput" class="sr-only" accept="image/*" capture="environment">' +
       '<input type="file" id="photoInput" class="sr-only" accept="image/*">' +
+      (uploadError ? '<p class="upload-error" role="alert">' + esc(uploadError) + '</p>' : '') +
+      '<div class="filter-row" role="group" aria-label="사진 태그 필터">' + filters + '</div>' +
+      '<div class="filter-row photo-age-filter" role="group" aria-label="사진 월령 필터">' + ageFilters + '</div>' +
       '<div class="photo-grid">' + grid + '</div>';
   }
 
@@ -5794,10 +6592,12 @@
     let panelTitleText = meta.title;
     if (w === 'diaper' && diaperTab === 'photo') panelTitleText = '대변 사진 상태 점검';
     if (w === 'hospital' && hospitalTab === 'photo') panelTitleText = '피부 발진 사진 점검';
+    if (w === 'vaccine' && vaxFolder === 'checkup') panelTitleText = '영유아 건강검진 · 구강검진';
     $('#panelTitle').textContent = panelTitleText;
     let hintText = PANE_HINTS[w] || '탭하면 바로 저장';
     if (w === 'diaper' && diaperTab === 'photo') hintText = '사진으로 상태 점검';
     if (w === 'hospital' && hospitalTab === 'photo') hintText = '사진으로 상태 점검';
+    if (w === 'vaccine' && vaxFolder === 'checkup') hintText = '검진 완료 체크 · 검진일·메모 기록';
     $('#paneHint').textContent = hintText;
     const aiTitleEl = $('#aiTitleText');
     if (aiTitleEl) aiTitleEl.textContent = w === 'sns' ? 'AI SNS 코치' : (w === 'sound' ? '수면 사운드 코치' : (w === 'community' ? '커뮤니티 가이드' : 'AI 코치'));
@@ -5805,7 +6605,8 @@
 
     $('#panelSwitch').innerHTML = ORDER[stage].map(function (key) {
       const m = WIDGETS[key];
-      const on = key === w;
+      const on = key === 'checkup' ? (w === 'vaccine' && vaxFolder === 'checkup')
+        : (key === 'vaccine' ? (w === 'vaccine' && vaxFolder === 'vax') : key === w);
       return '<button type="button" class="sw-pill tone-' + m.tone + (on ? ' is-active' : '') + '" data-switch="' + key + '" aria-pressed="' + on + '">' +
         '<svg class="ic" aria-hidden="true"><use href="#' + m.icon + '"></use></svg><span>' + esc(m.name) + '</span></button>';
     }).join('');
@@ -5869,6 +6670,9 @@
      Panel open / close / switch
      ========================================================= */
   function openPanel(widgetKey) {
+    lastOpenTile = widgetKey;
+    if (widgetKey === 'checkup') { vaxFolder = 'checkup'; widgetKey = 'vaccine'; }
+    else if (widgetKey === 'vaccine') { vaxFolder = 'vax'; }
     openWidget = widgetKey;
     activeQ = null;
     teaserOpen = false;
@@ -5914,13 +6718,17 @@
     resetMedDraft();
     window.clearTimeout(snsFlashTimer);
     if (w) {
-      const t = $('#board [data-widget="' + w + '"]');
+      const t = $('#board [data-widget="' + (lastOpenTile || w) + '"]') || $('#board [data-widget="' + w + '"]');
       const f = t ? (t.querySelector('.w-hit') || t) : null;
       if (f && typeof f.focus === 'function') f.focus({ preventScroll: true });
     }
+    lastOpenTile = null;
   }
 
   function switchWidget(key) {
+    const tileKey = key;
+    if (key === 'checkup') { vaxFolder = 'checkup'; key = 'vaccine'; }
+    else if (key === 'vaccine') { vaxFolder = 'vax'; }
     if (!WIDGETS[key]) return;
     const pm = $('#photoModal');
     if (pm && !pm.hidden) { photoModalMode = null; photoDraft = null; photoDelete = null; photoModalReturnSel = null; pm.hidden = true; }
@@ -5941,7 +6749,7 @@
     window.clearTimeout(snsFlashTimer);
     renderPanel({ resetScroll: true });
     scrollSwitcherActive();
-    const pill = $('#panelSwitch [data-switch="' + key + '"]');
+    const pill = $('#panelSwitch [data-switch="' + tileKey + '"]');
     if (pill) pill.focus({ preventScroll: true });
   }
 
@@ -6363,7 +7171,7 @@
     try {
       const data = await resizeImageFile(file, 800, 0.78);
       if (openWidget !== 'photo' || $('#panel').hidden) return;
-      photoDraft = { data: data, tag: 'smile', caption: '', error: '' };
+      photoDraft = { data: data, tag: 'smile', caption: '', date: ymd(Date.now()), error: '' };
       openPhotoModal('upload', null);
     } catch (e) {
       uploadError = '사진을 불러오지 못했어요. 다른 사진으로 다시 골라 주세요.';
@@ -6378,7 +7186,8 @@
     const note = String(photoDraft.caption || '').trim().slice(0, 40);
     const tag = TAG_ORDER.indexOf(photoDraft.tag) >= 0 ? photoDraft.tag : 'smile';
     const id = newId('p');
-    const rec = { id: id, data: photoDraft.data, tag: tag, at: Date.now(), caption: note || '방금 올린 사진' };
+    const rec = { id: id, data: photoDraft.data, tag: tag, at: Date.now(), caption: note || '방금 올린 사진',
+      date: photoDraft.date || ymd(Date.now()), memo: '', deco: { frame: 'cream', sticker: 'none', badge: true } };
     let saved = false;
     try { saved = lsSet(ck(K.photoPrefix + id), JSON.stringify(rec)); } catch (e) { saved = false; }
     if (!saved) {
@@ -6557,6 +7366,7 @@
     $('#stageSwitch').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-stage]');
       if (!b) return;
+      _lastVaxRemindCheck = 0;
       setStage(b.dataset.stage);
     });
 
@@ -6677,8 +7487,14 @@
     /* ---- Homeboard ---- */
     const footEl = document.querySelector('.board-foot');
     if (footEl) footEl.addEventListener('click', function (e) {
+      const tilesBtn = e.target.closest('#footTiles');
+      if (tilesBtn) { e.preventDefault(); openTileModal(); return; }
       const cpBtn = e.target.closest('[data-coparent-open]');
       if (cpBtn) { e.preventDefault(); openCoparentModal(); }
+    });
+    window.addEventListener('resize', function () {
+      window.clearTimeout(_tileResizeTimer);
+      _tileResizeTimer = window.setTimeout(function () { renderBoard(); }, 120);
     });
     $('#board').addEventListener('click', function (e) {
       const pongOpen = e.target.closest('[data-pong-open]');
@@ -6717,7 +7533,7 @@
     $('#panelSwitch').addEventListener('click', function (e) {
       const b = e.target.closest('[data-switch]');
       if (!b) return;
-      if (b.dataset.switch === openWidget) return;
+      if (b.getAttribute('aria-pressed') === 'true') return;
       switchWidget(b.dataset.switch);
     });
 
@@ -6798,11 +7614,27 @@
 
     /* ---- File upload ---- */
     $('#panel').addEventListener('change', function (e) {
-      if (e.target && e.target.id === 'photoInput') {
+      if (e.target && (e.target.id === 'photoInput' || e.target.id === 'photoCameraInput')) {
         const f = e.target.files && e.target.files[0];
         e.target.value = '';
         preparePhotoUpload(f);
         return;
+      }
+      if (e.target && e.target.dataset && e.target.dataset.photoDate) {
+        const pid = e.target.dataset.photoDate;
+        const v = /^\d{4}-\d{2}-\d{2}$/.test(e.target.value || '') ? e.target.value : ymd(Date.now());
+        updatePhotoRecord(pid, { date: v });
+        renderPanel();
+        restoreFocus('[data-photo-date="' + pid + '"]');
+        toast('촬영일을 ' + v.replace(/-/g, '.') + '(으)로 저장했어요 · ' + photoAgeTag(getStage(), v));
+      }
+      if (e.target && e.target.dataset && e.target.dataset.photoMemo) {
+        const pid = e.target.dataset.photoMemo;
+        const memo = String(e.target.value || '').trim().slice(0, 60);
+        updatePhotoRecord(pid, { memo: memo });
+        renderPanel();
+        restoreFocus('[data-photo-memo="' + pid + '"]');
+        toast(memo ? '사진 메모를 저장했어요' : '사진 메모를 지웠어요');
       }
       if (e.target && e.target.id === 'medTimeInput') {
         const mt = /^(\d{2}):(\d{2})$/.exec(e.target.value || '');
@@ -6826,13 +7658,38 @@
       }
       if (e.target && e.target.dataset && e.target.dataset.vaxDate) {
         const vid = e.target.dataset.vaxDate;
-        const dose = VAX_DOSES.find(function (x) { return x.id === vid; });
+        const found = findScheduleItem(vid);
         const v = /^\d{4}-\d{2}-\d{2}$/.test(e.target.value || '') ? e.target.value : '';
-        if (dose && v) {
+        if (found && v) {
           lsSet(ck(K.vaxPrefix + vid), JSON.stringify({ date: v, at: vaxDateFromYmd(v) }));
           renderPanel();
           restoreFocus('[data-vax-date="' + vid + '"]');
-          toast(dose.name + ' ' + dose.dose + ' 접종일을 ' + vaxFmtDate(v) + '(으)로 저장했어요');
+          toast(found.label + (found.type === 'checkup' ? ' 검진일을 ' : ' 접종일을 ') + vaxFmtDate(v) + '(으)로 저장했어요');
+        }
+      }
+      if (e.target && e.target.dataset && e.target.dataset.checkMemo) {
+        const cid = e.target.dataset.checkMemo;
+        const item = CHECKUP_ITEMS.find(function (x) { return x.id === cid; });
+        if (item) {
+          const memo = String(e.target.value || '').trim().slice(0, 120);
+          saveCheckupMeta(cid, { memo: memo });
+          renderPanel();
+          restoreFocus('[data-check-memo="' + cid + '"]');
+          toast(item.name + (memo ? ' 메모를 저장했어요' : ' 메모를 지웠어요'));
+        }
+      }
+      if (e.target && e.target.dataset && (e.target.dataset.checkHeight || e.target.dataset.checkWeight)) {
+        const isH = !!e.target.dataset.checkHeight;
+        const cid = isH ? e.target.dataset.checkHeight : e.target.dataset.checkWeight;
+        const item = CHECKUP_ITEMS.find(function (x) { return x.id === cid; });
+        if (item) {
+          const raw = String(e.target.value || '').trim().slice(0, 6);
+          const num = parseFloat(raw);
+          const val = raw && isFinite(num) && num > 0 ? String(Math.round(num * 10) / 10) : '';
+          saveCheckupMeta(cid, isH ? { height: val } : { weight: val });
+          renderPanel();
+          restoreFocus(isH ? '[data-check-height="' + cid + '"]' : '[data-check-weight="' + cid + '"]');
+          toast(item.name + (isH ? ' 키 ' : ' 몸무게 ') + (val ? val + (isH ? 'cm' : 'kg') + '를 저장했어요' : '기록을 지웠어요'));
         }
       }
     });
@@ -6899,6 +7756,70 @@
         return;
       }
 
+      /* ---- 💉 예방접종 · 🩺 영유아·치아검진 폴더 ---- */
+      if (act === 'vax-folder') {
+        const f = el.dataset.folder === 'checkup' ? 'checkup' : 'vax';
+        if (vaxFolder !== f) {
+          vaxFolder = f;
+          renderPanel({ resetScroll: true });
+          const a0 = $('#paneAction'); if (a0) a0.scrollTop = 0;
+          const sc0 = coachScrollEl(); if (sc0) sc0.scrollTop = 0; else { const g0 = $('#paneGuideBody'); if (g0) g0.scrollTop = 0; }
+          restoreFocus('[data-act="vax-folder"][data-folder="' + vaxFolder + '"]');
+        }
+        return;
+      }
+      if (act === 'vax-remind-toggle') {
+        const off = Number(el.dataset.offset);
+        const st = vaxRemindSettings();
+        if (off === 7) st.d7 = !st.d7;
+        else if (off === 3) st.d3 = !st.d3;
+        else st.d0 = !st.d0;
+        saveVaxRemindSettings(st);
+        _lastVaxRemindCheck = 0;
+        renderPanel();
+        restoreFocus('[data-act="vax-remind-toggle"][data-offset="' + off + '"]');
+        toast((off === 0 ? '당일' : 'D-' + off) + ' 접종 알림을 ' + ((off === 7 ? st.d7 : (off === 3 ? st.d3 : st.d0)) ? '켰어요' : '껐어요'));
+        return;
+      }
+      if (act === 'vax-remind-perm') {
+        if (typeof Notification === 'undefined') { toast('이 브라우저는 알림을 지원하지 않아요 · 캘린더 알림(.ics)을 이용해 주세요'); return; }
+        Promise.resolve(Notification.requestPermission()).then(function (p) {
+          _lastVaxRemindCheck = 0;
+          renderPanel();
+          restoreFocus('[data-act="vax-remind-toggle"]');
+          toast(p === 'granted' ? '예방접종 알림을 허용했어요 · D-7 · D-3 · 당일 알림을 보내드려요' : '알림 권한이 허용되지 않았어요 · 기기 설정에서 허용하거나 캘린더 알림(.ics)을 추가해 주세요');
+        });
+        return;
+      }
+      if (act === 'vax-ics') {
+        downloadVaxIcs(stage, now);
+        return;
+      }
+      if (act === 'checkup-toggle') {
+        const cid = el.dataset.check;
+        const item = CHECKUP_ITEMS.find(function (x) { return x.id === cid; });
+        if (!item) return;
+        const key = ck(K.vaxPrefix + cid);
+        const fselC = focusSelectorFor(el);
+        if (lsGet(key) != null) {
+          lsRemove(key);
+          lsRemove(ck('bh_chkmeta_' + cid));
+          toast(item.name + ' 검진 완료를 해제했어요');
+        } else {
+          lsSet(key, JSON.stringify({ date: ymd(now), at: now }));
+          toast(item.name + ' 검진 완료! · ' + ymd(now).replace(/-/g, '.') + ' 기록');
+        }
+        renderPanel();
+        renderBoard();
+        updateStatus();
+        restoreFocus(fselC);
+        const ae2 = document.activeElement;
+        if (!ae2 || !ae2.closest || !ae2.closest('#paneAction')) {
+          const firstC = $('#paneAction .vax-check') || $('#panelSwitch .sw-pill.is-active');
+          if (firstC) firstC.focus({ preventScroll: true });
+        }
+        return;
+      }
       /* ---- 💉 예방접종: 필터 · 완료 체크 · 접종일 · 병원 위젯 연동 ---- */
       if (act === 'vax-filter') {
         const f = el.dataset.filter;
@@ -7088,9 +8009,53 @@
         const sku = el.dataset.sku;
         if (lsGet(ck(K.cartPrefix + sku)) === '1') { lsRemove(ck(K.cartPrefix + sku)); msg = '담은 것을 뺐어요'; }
         else { lsSet(ck(K.cartPrefix + sku), '1'); msg = '아이템을 담았어요'; }
+      } else if (act === 'food-recipe') {
+        foodRecipeTab = el.dataset.step || 'early';
+        msg = null;
       } else if (act === 'filter') {
         photoFilter = el.dataset.filter;
         msg = null;
+      } else if (act === 'photo-age-filter') {
+        photoAgeFilter = el.dataset.age || 'all';
+        msg = null;
+      } else if (act === 'photo-badge') {
+        const pid = el.dataset.photo;
+        const raw = lsGet(ck(K.photoPrefix + pid));
+        if (raw) {
+          try {
+            const o = JSON.parse(raw);
+            const d = photoDecoOf(o); d.badge = !d.badge; o.deco = d;
+            lsSet(ck(K.photoPrefix + pid), JSON.stringify(o));
+            msg = d.badge ? 'D+일수 · 개월수 배지를 켰어요' : 'D+일수 · 개월수 배지를 껐어요';
+          } catch (err) { /* ignore */ }
+        }
+      } else if (act === 'photo-sticker') {
+        const pid = el.dataset.photo;
+        const raw = lsGet(ck(K.photoPrefix + pid));
+        const stId = el.dataset.sticker;
+        if (raw) {
+          try {
+            const o = JSON.parse(raw);
+            const d = photoDecoOf(o); d.sticker = stId; o.deco = d;
+            lsSet(ck(K.photoPrefix + pid), JSON.stringify(o));
+            msg = stId === 'none' ? '스티커를 지웠어요' : '스티커 · ' + photoStickerLabel(stId);
+          } catch (err) { /* ignore */ }
+        }
+      } else if (act === 'photo-frame') {
+        const pid = el.dataset.photo;
+        const raw = lsGet(ck(K.photoPrefix + pid));
+        const frId = el.dataset.frame;
+        if (raw) {
+          try {
+            const o = JSON.parse(raw);
+            const d = photoDecoOf(o); d.frame = frId; o.deco = d;
+            lsSet(ck(K.photoPrefix + pid), JSON.stringify(o));
+            msg = '프레임 색을 ' + photoFrame(frId).label + '(으)로 바꿨어요';
+          } catch (err) { /* ignore */ }
+        }
+      } else if (act === 'photo-decorate-save') {
+        saveDecoratedPhoto(el.dataset.photo);
+        return;
       } else if (act === 'photo-tag') {
         const id = el.dataset.photo;
         const raw = lsGet(ck(K.photoPrefix + id));
@@ -7305,7 +8270,7 @@
       if (act === 'shop-cat' || act === 'cm-cat' || act === 'cm-submit' || act === 'cm-write' || act === 'cm-cancel') {
         renderPanel(true);
         const g = $('#paneGuideBody'); if (g) g.scrollTop = 0;
-      } else if (act === 'toggle-teaser' || act === 'qa' || act === 'filter' || act === 'photo-tag' || act === 'cm-postcat' || act === 'cm-like' || act === 'cm-open' || act === 'cm-cmt-submit') {
+      } else if (act === 'toggle-teaser' || act === 'qa' || act === 'filter' || act === 'food-recipe' || act === 'photo-tag' || act === 'photo-age-filter' || act === 'photo-badge' || act === 'photo-sticker' || act === 'photo-frame' || act === 'cm-postcat' || act === 'cm-like' || act === 'cm-open' || act === 'cm-cmt-submit') {
         renderPanel(true);
       } else if (act.indexOf('sns-') === 0) {
         renderPanel();
@@ -7386,7 +8351,8 @@
   window.__sssToast = function (msg) { toast(msg); };
   window.__sssOpenWidget = function (key) {
     if (!WIDGETS[key]) return;
-    if (openWidget === key) return;
+    const target = key === 'checkup' ? 'vaccine' : key;
+    if (openWidget === target && (key !== 'checkup' || vaxFolder === 'checkup')) return;
     if (openWidget) switchWidget(key);
     else openPanel(key);
   };

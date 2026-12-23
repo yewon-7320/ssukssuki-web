@@ -573,6 +573,9 @@
           at: Date.parse(p.created_at) || Date.now(),
           caption: p.memo || "방금 올린 사진",
         };
+        if (existing && typeof existing.date === "string") rec.date = existing.date;
+        if (existing && typeof existing.memo === "string") rec.memo = existing.memo;
+        if (existing && existing.deco) rec.deco = existing.deco;
         if (rec.data) lsSetRaw(key, JSON.stringify(rec));
         serverPhotoKeys[key] = true;
         serverPhotoIds.push(id);
