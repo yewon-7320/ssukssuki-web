@@ -7,15 +7,15 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "쑥쑥이 · 올인원 육아 홈보드",
+  title: "애기어때 · 올인원 육아 홈보드",
   description:
-    "수유·수면·배변·이유식·병원·필수예방접종 37종·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 한 화면에. 6자리 초대 코드로 가족과 실시간 동기화하는 올인원 육아 앱 쑥쑥이.",
-  applicationName: "쑥쑥이",
+    "수유·수면·배변·이유식·병원·필수예방접종 37종·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 한 화면에. 6자리 초대 코드로 가족과 실시간 동기화하는 올인원 육아 앱 애기어때.",
+  applicationName: "애기어때",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "쑥쑥이",
+    title: "애기어때",
   },
   formatDetection: { telephone: false },
   icons: {
@@ -29,17 +29,17 @@ export const metadata: Metadata = {
     shortcut: ["/icons/favicon-32.png"],
   },
   openGraph: {
-    title: "쑥쑥이 · 올인원 육아 홈보드",
+    title: "애기어때 · 올인원 육아 홈보드",
     description:
       "한 화면 오브제 보드에 담은 올인원 육아 · 6자리 초대 코드로 아빠·친정엄마와 실시간 동기화 · 아이폰 홈화면 설치(PWA)",
     url: "/",
-    siteName: "쑥쑥이",
+    siteName: "애기어때",
     locale: "ko_KR",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "쑥쑥이 · 올인원 육아 홈보드",
+    title: "애기어때 · 올인원 육아 홈보드",
     description: "수유·수면·배변·이유식·병원·예방접종·성장컷·사운드&동화·커뮤니티를 한 화면에",
   },
   other: {

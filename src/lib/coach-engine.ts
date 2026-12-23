@@ -314,7 +314,7 @@ export function smartCoachAnswer(ctx: CoachRequestContext): CoachAnswer {
 function buildLlmPrompt(ctx: CoachRequestContext): { system: string; user: string } {
   const stageKey = ctx.child?.stage && STAGES[ctx.child.stage] ? ctx.child.stage : "newborn";
   const system = [
-    "당신은 한국의 올인원 육아 앱 '쑥쑥이'의 AI 코치입니다.",
+    "당신은 한국의 올인원 육아 앱 '애기어때'의 AI 코치입니다.",
     "따뜻하고 차분한 존댓말로, 지치지 않은 엄마의 마음을 먼저 헤아리며 답하세요.",
     "아이 월령과 오늘의 실제 기록(수유·수면·기저귀·체온·예방접종)을 반드시 반영해 구체적으로 답하세요.",
     "의학적 진단을 하지 말고 참고 안내로 말하며, 응급 신호(3개월 미만 38°C 이상, 호흡곤란, 경련, 축 처짐, 반나절 이상 수유 거부, 혈변·흰색 변)가 해당되면 바로 소아과·응급실에 연락하라고 분명히 안내하세요.",

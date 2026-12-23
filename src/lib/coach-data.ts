@@ -1,4 +1,4 @@
-// 쑥쑥이 AI 코치 지식 데이터 (미니앱 원본에서 추출 — 26개 육아 백과 · 15개 오늘의 한 줄)
+// 애기어때 AI 코치 지식 데이터 (미니앱 원본에서 추출 — 26개 육아 백과 · 15개 오늘의 한 줄)
 // 서버 스마트 코치 엔진(/api/coach)이 OPENAI_API_KEY / GEMINI_API_KEY 없이도 즉시 답하도록 공유합니다.
 
 export interface CoachKbEntry {

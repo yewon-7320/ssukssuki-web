@@ -1077,7 +1077,7 @@ export async function createPost(input: {
   const text = cleanText(input.text, 400, "");
   if (!text) throw new StoreError("내용을 한 줄 적어 주세요.", 400);
   const category = POST_CATEGORIES.includes(String(input.category)) ? String(input.category) : "talk";
-  const authorName = cleanText(input.authorName, 24, "쑥쑥이맘");
+  const authorName = cleanText(input.authorName, 24, "애기어때맘");
   const authorInit = cleanText(input.authorInit, 2, authorName.slice(0, 1) || "쑥");
   const authorTone = ["peach", "stone", "sage"].includes(String(input.authorTone))
     ? String(input.authorTone)
@@ -1139,7 +1139,7 @@ export async function createComment(input: {
   if (!text) throw new StoreError("댓글을 한 줄 적어 주세요.", 400);
   const postId = cleanText(input.postId, 64, "");
   if (!postId) throw new StoreError("게시글을 찾지 못했어요.", 400);
-  const authorName = cleanText(input.authorName, 24, "쑥쑥이맘");
+  const authorName = cleanText(input.authorName, 24, "애기어때맘");
   const authorInit = cleanText(input.authorInit, 2, authorName.slice(0, 1) || "쑥");
   const authorTone = ["peach", "stone", "sage"].includes(String(input.authorTone))
     ? String(input.authorTone)

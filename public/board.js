@@ -642,7 +642,7 @@
      💬 AI 코치 — 직접 질문 · 육아 지식 검색 · 오늘의 글귀
      ========================================================= */
   const COACH_CHAT_MAX = 24;
-  const COACH_KB_NOTE = '쑥쑥이 육아 지식은 일반적인 참고 정보예요 · 아이마다 다르니 증상이 걱정되면 소아과에 상담하세요.';
+  const COACH_KB_NOTE = '애기어때 육아 지식은 일반적인 참고 정보예요 · 아이마다 다르니 증상이 걱정되면 소아과에 상담하세요.';
 
   const COACH_CATS = [
     { id: 'feed', label: '수유' },
@@ -1342,14 +1342,14 @@
         : '<span>질문은 ' + esc(name) + '에게만 저장돼요</span>') + '</div>';
     let bubbles;
     if (!msgs.length) {
-      bubbles = '<div class="coach-bubble is-coach is-welcome" tabindex="-1"><span class="coach-bubble-who">쑥쑥이 코치</span>' +
+      bubbles = '<div class="coach-bubble is-coach is-welcome" tabindex="-1"><span class="coach-bubble-who">애기어때 코치</span>' +
         '<p>' + esc('안녕하세요, ' + name + ' 엄마! 오늘 기록을 함께 보며 답해 드릴게요. 궁금한 증상이나 키워드를 위에 적어 보내거나, 아래 빠른 질문을 눌러도 돼요.') + '</p></div>';
     } else {
       bubbles = msgs.map(function (m) {
         if (m.role === 'user') {
           return '<div class="coach-bubble is-user"><span class="coach-bubble-who">엄마' + (m.at ? ' <time>' + fmtTime(m.at) + '</time>' : '') + '</span><p>' + esc(m.text) + '</p></div>';
         }
-        return '<div class="coach-bubble is-coach"><span class="coach-bubble-who">쑥쑥이 코치' + (m.at ? ' <time>' + fmtTime(m.at) + '</time>' : '') + '</span><p>' + esc(m.text) + '</p>' +
+        return '<div class="coach-bubble is-coach"><span class="coach-bubble-who">애기어때 코치' + (m.at ? ' <time>' + fmtTime(m.at) + '</time>' : '') + '</span><p>' + esc(m.text) + '</p>' +
           (m.red ? '<div class="coach-red"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>' + esc(m.red) + '</span></div>' : '') +
           '</div>';
       }).join('');
@@ -1679,6 +1679,7 @@
   let commCat = 'all';
   let vaxFilter = 'upcoming';
   let vaxFolder = 'vax';     // 'vax' | 'checkup'
+  let checkupTab = 'health'; // 'health' | 'oral' — 영유아·치아검진 패널 서브탭
   let lastOpenTile = null;
   let commComposer = false;
   let commDraft = '';
@@ -1762,7 +1763,7 @@
 
   /* =========================================================
      🔗 퐁퐁이(꿈결공방) 0원 무료 캐릭터 체험 원터치 연동
-     - 쑥쑥이에 등록된 아이 이름·월령을 /preview URL로 자동 전달
+     - 애기어때에 등록된 아이 이름·월령을 /preview URL로 자동 전달
      - 0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화
      ========================================================= */
   const PONG_BASE = 'https://dreamworkshop-web.vercel.app';
@@ -1885,7 +1886,7 @@
         '</div>' +
       '</div>' +
       '<p class="pong-flow-line">' + esc(pongFlowLine()) + '</p>' +
-      '<p class="pong-desc">쑥쑥이에 등록된 <b>' + esc(c.name) + ' · ' + esc(pongAgeText(c.stage)) + '</b> 정보가 그대로 넘어가요. 사진 한 장으로 우리 아이 얼굴 그대로 캐릭터 포스터를 <b>0원</b>에 먼저 받아 보세요.</p>' +
+      '<p class="pong-desc">애기어때에 등록된 <b>' + esc(c.name) + ' · ' + esc(pongAgeText(c.stage)) + '</b> 정보가 그대로 넘어가요. 사진 한 장으로 우리 아이 얼굴 그대로 캐릭터 포스터를 <b>0원</b>에 먼저 받아 보세요.</p>' +
       '<div class="cf-field"><span class="cf-label" id="pongKidLabel">어느 아이로 체험할까요?</span>' +
         '<div class="pong-kids" role="group" aria-labelledby="pongKidLabel">' + kids + '</div>' +
       '</div>' +
@@ -1895,7 +1896,7 @@
         '<a class="btn btn-soft btn-block pong-order" data-pong-fixed="1" data-pongpongi="order" href="' + esc(pongOrderUrl()) + '" target="_blank" rel="noopener noreferrer">' +
           '<svg class="ic" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>9,900원 미니 동화 바로 주문</a>' +
       '</div>' +
-      '<p class="fine pong-fine">사진 한 장이면 충분해요 · 이름과 월령이 자동으로 채워져요 · 새 창에서 열려요.<br>쑥쑥이는 누구나 무료로 쓰는 올인원 육아 보드예요.</p>';
+      '<p class="fine pong-fine">사진 한 장이면 충분해요 · 이름과 월령이 자동으로 채워져요 · 새 창에서 열려요.<br>애기어때는 누구나 무료로 쓰는 올인원 육아 보드예요.</p>';
   }
   function openPongModal(childId) {
     pongChildId = childId || null;
@@ -2194,10 +2195,12 @@
   }
 
   /* ---------- 🩺 영유아·치아검진 요약 & 행 ---------- */
-  function checkupSummary(stage, now) {
+  function checkupSummary(stage, now, kind) {
     now = now || Date.now();
     const age = STAGES[stage].days;
-    const list = CHECKUP_ITEMS.map(function (d, i) {
+    const pool = kind ? CHECKUP_ITEMS.filter(function (d) { return d.kind === kind; }) : CHECKUP_ITEMS;
+    const list = pool.map(function (d) {
+      const i = CHECKUP_ITEMS.indexOf(d);
       const rec = vaxRecord(d.id);
       const it = { d: d, id: d.id, idx: i, rec: rec, diff: 0, left: 0 };
       if (rec) it.state = 'done';
@@ -2213,9 +2216,9 @@
     const upcoming = list.filter(function (x) { return x.state === 'upcoming'; }).sort(function (a, b) { return a.d.start - b.d.start || a.idx - b.idx; });
     const overdue = list.filter(function (x) { return x.state === 'overdue'; }).sort(function (a, b) { return a.d.start - b.d.start || a.idx - b.idx; });
     const nextUp = upcoming[0] || null;
-    const expected = list.filter(function (x) { return x.d.start <= age; });
+    const expected = kind ? list.slice() : list.filter(function (x) { return x.d.start <= age; });
     const doneExpected = expected.filter(function (x) { return x.state === 'done'; }).length;
-    return { age: age, list: list, done: done, due: due, upcoming: upcoming, overdue: overdue, nextUp: nextUp, expected: expected, doneExpected: doneExpected };
+    return { age: age, kind: kind || 'all', list: list, done: done, due: due, upcoming: upcoming, overdue: overdue, nextUp: nextUp, expected: expected, doneExpected: doneExpected };
   }
   function checkupTileContent(s) {
     let tileBig, tileUnit;
@@ -2346,7 +2349,7 @@
       const when = vaxFmtDay(now + left * 86400000).replace(/\s*\(.*\)$/, '');
       const body = getName() + ' · ' + label + ' 접종 시기 — ' + names + (left === 0 ? '' : ' · ' + when);
       try {
-        new Notification('쑥쑥이 예방접종 알림', { body: body, tag: 'ssukssuki-vax-' + childId + '-' + left + '-' + dayKey });
+        new Notification('애기어때 예방접종 알림', { body: body, tag: 'ssukssuki-vax-' + childId + '-' + left + '-' + dayKey });
       } catch (e) { /* ignore */ }
       toast('🔔 ' + label + ' 예방접종 알림 · ' + names);
     });
@@ -2383,7 +2386,7 @@
     const events = vaxIcsEvents(stage, now);
     const lines = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ssukssuki//Vaccination Schedule//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-      'X-WR-CALNAME:' + icsEsc(name + ' 예방접종 일정 · 쑥쑥이')
+      'X-WR-CALNAME:' + icsEsc(name + ' 예방접종 일정 · 애기어때')
     ];
     events.forEach(function (ev) {
       const d = ev.d;
@@ -2673,7 +2676,7 @@
     const c = window.SsukssukiCloud;
     if (c && c.getInviteText && cloudFamily()) return c.getInviteText();
     const name = getName();
-    return '[쑥쑥이] ' + name + ' 가족 공간 초대\n' +
+    return '[애기어때] ' + name + ' 가족 공간 초대\n' +
       name + '의 수유·수면·기저귀·예방접종·성장컷 기록을 가족과 함께 남길 수 있어요.\n' +
       '같이 기록하면 실시간으로 동기화돼요. 6자리 초대 코드로 참여해 주세요.\n' +
       '초대 코드: 가족 공간에서 확인';
@@ -2748,7 +2751,7 @@
       '<div class="cp-kakao">' +
         '<div class="cp-kakao-head"><span class="cp-kakao-badge">TALK</span>카카오톡 초대 미리보기</div>' +
         '<div class="cp-bubble">' +
-          '<b>[쑥쑥이] ' + esc(getName()) + ' 가족 공간 초대</b>' +
+          '<b>[애기어때] ' + esc(getName()) + ' 가족 공간 초대</b>' +
           '<p class="cp-bubble-text">' + esc(getName()) + '의 수유·수면·기저귀·예방접종·성장컷 기록을 가족과 함께 남길 수 있어요.\n같이 기록하면 실시간으로 동기화돼요. 6자리 초대 코드로 참여해 주세요.' + '\n초대 코드: 가족 공간에서 확인' + '</p>' +
         '</div>' +
         '<button type="button" class="btn btn-primary btn-block" data-act="cp-copy"><svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg>초대 문구 복사</button>' +
@@ -3230,7 +3233,7 @@
     $$('#stageSwitch button[data-stage]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.stage === stage));
     });
-    document.title = name + ' 홈보드 · 쑥쑥이';
+    document.title = name + ' 홈보드 · 애기어때';
     renderFooterCoparent();
     updateStatus();
   }
@@ -3365,6 +3368,7 @@
       return {
         big: big, unit: '', icon: 'i-bottle',
         ring: isHero ? { pct: pct, icon: 'i-bottle' } : null,
+        pill: day.totalMl > 0 ? '분유 ' + day.totalMl + 'ml' : '첫 수유 전',
         aria: (day.lastMilk != null ? '마지막 수유 ' + fmtElapsed(now - day.lastMilk) + ' 전' : '오늘 첫 수유 전') +
           ', 오늘 분유 ' + day.totalMl + 'ml, 수면 ' + fmtDur(day.sleepMin)
       };
@@ -3372,6 +3376,7 @@
     if (key === 'diaper') {
       return {
         big: String(day.diaperTotal), unit: '회', icon: 'i-diaper',
+        pill: '소변 ' + day.pee + ' · 대변 ' + day.poop,
         aria: '오늘 기저귀 ' + day.diaperTotal + '회, 소변 ' + day.pee + '회, 대변 ' + day.poop + '회'
       };
     }
@@ -3382,11 +3387,12 @@
         return {
           big: done + '/3', unit: '끼', icon: 'i-bowl',
           ring: isHero ? { pct: Math.round(done / 3 * 100), icon: 'i-bowl' } : null,
+          pill: next ? '다음 · ' + next.name : '오늘 모두 완료',
           aria: '오늘 이유식 ' + done + '끼 완료' + (next ? ', 다음 ' + next.name : ', 모두 완료')
         };
       }
       const left = STAGES.solids.days - STAGES.newborn.days;
-      return { big: 'D-' + left, unit: '', icon: 'i-bowl', aria: '이유식까지 D-' + left + ', 6개월부터 시작해요' };
+      return { big: 'D-' + left, unit: '', icon: 'i-bowl', pill: '6개월부터', aria: '이유식까지 D-' + left + ', 6개월부터 시작해요' };
     }
     if (key === 'hospital') {
       const t = getLastTemp(now);
@@ -3396,6 +3402,7 @@
       const mb = medTileBadge(now);
       return {
         big: t.value.toFixed(1), unit: '°', gauge: gauge, icon: 'i-thermo', medBadge: mb,
+        pill: st.label === '정상' ? '정상 체온' : st.label + ' 주의',
         aria: '체온 ' + t.value.toFixed(1) + '도, ' + st.label + ', 지금 진료 중 ' + oc.openCount + '곳' + (mb ? ', ' + mb.text : '')
       };
     }
@@ -3406,6 +3413,7 @@
       const lb = (LOOKBOOK[stage] || [])[0];
       return {
         big: cc > 0 ? '찜 ' + cc : total + '픽', unit: '', obj: 'look', photo: lb ? lb.img : '/assets/trend-shop-1.jpg',
+        pill: 'MZ 육아템',
         aria: '트렌드 육아템 ' + total + '픽' + (cc > 0 ? ', 찜 ' + cc + '개' : '') + ', 룩북 ' + (lb ? lb.title : '')
       };
     }
@@ -3428,11 +3436,13 @@
         return {
           big: fmtTimer(sfx.timerEnd ? rem : Math.max(0, now - sfx.startedAt)),
           unit: sfx.timerEnd ? '남음' : '재생 중', obj: 'sfx', sfxPlaying: true,
+          pill: '수면 사운드',
           aria: t.title + ' 재생 중' + (sfx.timerEnd ? ', 수면 타이머 ' + fmtTimer(rem) + ' 남음' : '')
         };
       }
       return {
         big: String(SFX_TRACKS.length), unit: '가지', obj: 'sfx',
+        pill: '수면 사운드 · 자장가',
         aria: '자장가 · 백색소음 · 동요 · 클래식 · 구연동화 · 영어노래 ' + SFX_TRACKS.length + '가지, 지금 재생 중 아님'
       };
     }
@@ -3440,6 +3450,7 @@
       const total = commAllPosts(now).length;
       return {
         big: String(total), unit: '이야기', icon: 'i-chat',
+        pill: '오늘 이야기',
         aria: '엄마 커뮤니티, 오늘 이야기 ' + total + '개 · 공감과 댓글, 새 글 쓰기'
       };
     }
@@ -3447,14 +3458,14 @@
       const v = vaxSummary(stage, now);
       let aria = '필수예방접종, ' + v.tileBig + ' ' + v.tileUnit + ', 이번 달 챙길 ' + v.due.length + '종, 완료 ' + v.doneExpected + '/' + v.expected.length;
       if (v.overdue.length) aria += ', 지난 일정 ' + v.overdue.length + '종 확인 필요';
-      return { big: v.tileBig, unit: v.tileUnit, icon: 'i-syringe', gauge: v.pct, sub: v.sub, subShort: v.subShort, chips: v.chips, aria: aria };
+      return { big: v.tileBig, unit: '', pill: v.tileUnit === '전 일정' ? '일정 완료' : v.tileUnit + ' 접종', icon: 'i-syringe', gauge: v.pct, sub: v.sub, subShort: v.subShort, chips: v.chips, aria: aria };
     }
     if (key === 'checkup') {
       const c = checkupSummary(stage, now);
       const ct = checkupTileContent(c);
       let aria = '영유아·치아검진, ' + ct.big + ' ' + ct.unit + ', 지금 대상 ' + c.due.length + '건, 완료 ' + c.doneExpected + '/' + c.expected.length + '건';
       if (c.overdue.length) aria += ', 지난 일정 ' + c.overdue.length + '건 확인 필요';
-      return { big: ct.big, unit: ct.unit, icon: 'i-shield', gauge: ct.pct, sub: ct.sub, subShort: ct.subShort, chips: ct.chips, aria: aria };
+      return { big: ct.big, unit: '', pill: ct.unit === '검진 시기' ? '지금 검진 시기' : (ct.unit === '전 일정' ? '검진 완료' : ct.unit + ' 검진'), icon: 'i-shield', gauge: ct.pct, sub: ct.sub, subShort: ct.subShort, chips: ct.chips, aria: aria };
     }
     // sns
     const dday = snsDDay(stage);
@@ -3476,6 +3487,11 @@
       (ring.icon ? '<svg class="ic w-ring-ic" aria-hidden="true"><use href="#' + ring.icon + '"></use></svg>' : '') +
     '</span>';
   }
+
+  const TILE_BADGE_ICONS = {
+    feed: 'i-bottle', diaper: 'i-diaper', food: 'i-bowl', hospital: 'i-thermo', vaccine: 'i-syringe',
+    checkup: 'i-shield', photo: 'i-camera', sound: 'i-sound', shopping: 'i-bag', sns: 'i-share', community: 'i-chat'
+  };
 
   function tileMaterial(key, stage, isHero) {
     if (isHero) return 'mat-obsidian';
@@ -3548,12 +3564,9 @@
         visual = '<span class="w-obj is-' + c.obj + '" aria-hidden="true"><img src="' + esc(c.photo) + '" alt=""></span>';
       } else if (c.ring) {
         visual = ringHtml(c.ring);
-      } else if (c.icon) {
-        visual = '<span class="w-ic-obj" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#' + c.icon + '"></use></svg></span>';
       }
-      const gaugeHtml = c.gauge != null
-        ? '<span class="w-obj-gauge" aria-hidden="true"><span class="w-obj-gauge-fill" style="width:' + c.gauge + '%"></span><span class="w-obj-gauge-dot" style="left:' + c.gauge + '%"></span></span>'
-        : '';
+      const badgeIcon = TILE_BADGE_ICONS[key] || c.icon || 'i-daisy';
+      const badgeHtml = '<span class="w-badge" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#' + badgeIcon + '"></use></svg></span>';
       const subHtml = (c.sub && c.sub.length)
         ? '<span class="w-sub vax-sub" aria-hidden="true">' +
             '<span class="vax-sub-long">' + c.sub.map(function (line, i) {
@@ -3566,6 +3579,10 @@
           '<span class="vax-chips" aria-hidden="true">' + c.chips.map(function (t) { return '<span class="vax-chip">' + esc(t) + '</span>'; }).join('') + '</span>'
         : '';
       const ageHtml = c.age ? '<span class="w-age">' + esc(c.age) + '</span>' : '';
+      const pillHtml = c.pill
+        ? '<span class="w-pill">' + esc(c.pill) + '</span>'
+        : (c.age ? '<span class="w-pill w-age">' + esc(c.age) + '</span>' : '');
+      const endHtml = '<span class="w-end"><span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + '</span>' + pillHtml + '</span>';
       if (isHero) {
         return '<div class="widget objet ' + mat + ' is-hero' + extraCls + '" data-widget="' + key + '" data-hero="1" role="group" aria-label="' + esc(w.name + ' 위젯') + '">' +
           '<button type="button" class="w-hit" data-hero-open="1" aria-label="' + ariaLabel + '"></button>' +
@@ -3575,7 +3592,6 @@
           heroSubHtml(stage, day, now) +
           visual +
           '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + ageHtml + '</span>' +
-          gaugeHtml +
         '</div>';
       }
       return '<button type="button" class="widget objet ' + mat + (c.sfxPlaying ? ' is-playing' : '') + extraCls + '" data-widget="' + key + '" aria-label="' + ariaLabel + '">' +
@@ -3583,9 +3599,9 @@
           (c.medBadge ? '<span class="w-med-badge' + (c.medBadge.urgent ? ' is-urgent' : '') + '" data-med-tile-badge>' + esc(c.medBadge.text) + '</span>' : '') +
         '</span>' +
         subHtml +
+        badgeHtml +
         visual +
-        '<span class="w-val"><span class="w-big">' + esc(c.big) + '</span>' + (c.unit ? '<span class="w-unit">' + esc(c.unit) + '</span>' : '') + ageHtml + '</span>' +
-        gaugeHtml +
+        endHtml +
       '</button>';
     }).join('');
     applyPongLinks(document);
@@ -4821,7 +4837,7 @@
     toast(text);
     try {
       if (medNotifySupported() && window.Notification.permission === 'granted') {
-        new window.Notification('쑥쑥이 · 해열제 타이머', { body: text, tag: tag });
+        new window.Notification('애기어때 · 해열제 타이머', { body: text, tag: tag });
       }
     } catch (e) { /* ignore */ }
   }
@@ -5274,13 +5290,14 @@
       names = s.nextUp.d.period;
       when = vaxFmtDay(s.nextUp.date) + '부터 · 생후 ' + s.nextUp.d.start + '일';
     } else {
-      eyebrow = '영유아·치아검진';
+      eyebrow = s.kind === 'oral' ? '영유아 구강(치아)검진' : (s.kind === 'health' ? '영유아 건강검진' : '영유아·치아검진');
       badge = '완료';
       title = overdueN ? '기록 없는 지난 검진을 확인해 주세요' : '표준 검진 시기를 모두 마쳤어요';
-      names = '영유아 건강검진 1~8차 · 영유아 구강검진 1~4차';
-      when = '다음 검진 시기는 소아과·보건소 안내를 받아요.';
+      names = s.kind === 'oral' ? '영유아 구강검진 1~4차' : (s.kind === 'health' ? '영유아 건강검진 1~8차' : '영유아 건강검진 1~8차 · 영유아 구강검진 1~4차');
+      when = s.kind === 'oral' ? '다음 구강검진 시기는 치과·보건소 안내를 받아요.' : '다음 검진 시기는 소아과·보건소 안내를 받아요.';
     }
-    return '<section class="vax-sum chk-sum" aria-label="영유아·치아검진 요약">' +
+    const sumLabel = s.kind === 'oral' ? '영유아 구강(치아)검진 요약' : (s.kind === 'health' ? '영유아 건강검진 요약' : '영유아·치아검진 요약');
+    return '<section class="vax-sum chk-sum" aria-label="' + sumLabel + '">' +
         '<div class="vax-sum-top">' +
           '<span class="vax-sum-eyebrow"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg>' + esc(eyebrow) + '</span>' +
           '<span class="vax-sum-dday">' + esc(badge) + '</span>' +
@@ -5329,20 +5346,37 @@
       '<p class="fine">발달은 아이마다 속도가 달라요 · 체크는 참고용이고, 걱정되는 점은 영유아 검진에서 꼭 상담해 주세요.</p>';
   }
 
+  function checkupSubTabsHtml() {
+    const onOral = checkupTab === 'oral';
+    return '<div class="chk-tabs" role="tablist" aria-label="건강검진 · 치아검진">' +
+        '<button type="button" role="tab" id="chkTab-health" class="chk-tab' + (!onOral ? ' is-active' : '') + '" aria-selected="' + (!onOral) + '" aria-controls="chkPane-health" data-act="checkup-tab" data-tab="health">🩺 건강검진 (1~8차)</button>' +
+        '<button type="button" role="tab" id="chkTab-oral" class="chk-tab' + (onOral ? ' is-active' : '') + '" aria-selected="' + onOral + '" aria-controls="chkPane-oral" data-act="checkup-tab" data-tab="oral">🦷 치아검진 (1~4차)</button>' +
+      '</div>';
+  }
+
   function buildCheckupAction(stage, now) {
-    const s = checkupSummary(stage, now);
     const nowT = now || Date.now();
-    const health = s.list.filter(function (x) { return x.d.kind === 'health'; });
-    const oral = s.list.filter(function (x) { return x.d.kind === 'oral'; });
-    const doneHealth = health.filter(function (x) { return x.state === 'done'; }).length;
-    const doneOral = oral.filter(function (x) { return x.state === 'done'; }).length;
-    return checkupSummaryCardHtml(s) +
+    const isOral = checkupTab === 'oral';
+    const kind = isOral ? 'oral' : 'health';
+    const s = checkupSummary(stage, nowT, kind);
+    const items = s.list;
+    const doneN = items.filter(function (x) { return x.state === 'done'; }).length;
+    const paneStart = '<div class="chk-pane" id="chkPane-' + kind + '" role="tabpanel" aria-labelledby="chkTab-' + kind + '">';
+    if (isOral) {
+      return checkupSubTabsHtml() + paneStart +
+        checkupSummaryCardHtml(s) +
+        '<h3 class="sect-title">영유아 구강(치아)검진 <span>1~4차 · 완료 ' + doneN + '/' + items.length + '</span></h3>' +
+        '<ul class="vax-list">' + items.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
+        '<p class="fine">영유아 구강검진은 생후 18개월 이후 30개월마다 이어서 받아요 · 정확한 검진 가능 기간과 비용은 국민건강보험공단·치과에서 확인해 주세요.</p>' +
+        '</div>';
+    }
+    return checkupSubTabsHtml() + paneStart +
+      checkupSummaryCardHtml(s) +
       devCheckHtml(stage) +
-      '<h3 class="sect-title">영유아 건강검진 <span>1~8차 · 완료 ' + doneHealth + '/' + health.length + '</span></h3>' +
-      '<ul class="vax-list">' + health.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
-      '<h3 class="sect-title">영유아 구강(치아)검진 <span>1~4차 · 완료 ' + doneOral + '/' + oral.length + '</span></h3>' +
-      '<ul class="vax-list">' + oral.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
-      '<p class="fine">영유아 건강검진은 국가 건강검진으로 권장 시기에 맞춰 받아요 · 영유아 구강검진은 18개월 이후 30개월마다 이어서 받아요. 정확한 검진 가능 기간과 문진표는 국민건강보험공단·소아과·치과에서 확인해 주세요.</p>';
+      '<h3 class="sect-title">영유아 건강검진 <span>1~8차 · 완료 ' + doneN + '/' + items.length + '</span></h3>' +
+      '<ul class="vax-list">' + items.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
+      '<p class="fine">영유아 건강검진은 국가 건강검진으로 권장 시기에 맞춰 받아요 · 정확한 검진 가능 기간과 문진표는 국민건강보험공단·소아과에서 확인해 주세요.</p>' +
+      '</div>';
   }
 
   function buildVaccineAction(stage, day, now) {
@@ -5401,25 +5435,39 @@
   }
 
   function buildCheckupGuide(stage, now) {
-    const s = checkupSummary(stage, now);
+    const isOral = checkupTab === 'oral';
+    const s = checkupSummary(stage, now, isOral ? 'oral' : 'health');
     const name = getName();
-    const dev = DEV_CHECK[stage] || DEV_CHECK.newborn;
     let lead;
     if (s.due.length) lead = '지금 ' + esc(name) + '는 <strong>' + esc(STAGES[stage].ageLine) + '</strong> · <strong>' + esc(s.due[0].d.name) + '</strong> 대상 시기예요 (' + esc(s.due[0].d.period) + '). 검진 기한은 ' + esc(vaxFmtDate(ymd(s.due[0].endDate))) + '까지예요.';
     else if (s.nextUp) lead = '다음 검진은 <strong>' + esc(s.nextUp.d.name) + '</strong> · ' + esc(s.nextUp.d.period) + ' · ' + esc(vaxFmtDay(s.nextUp.date)) + '부터예요 (D-' + s.nextUp.diff + ').';
-    else lead = '지금은 남은 검진 일정을 모두 마쳤어요.';
+    else lead = isOral ? '지금은 남은 구강검진 일정을 모두 마쳤어요.' : '지금은 남은 건강검진 일정을 모두 마쳤어요.';
+    const headTitle = isOral ? '영유아 구강(치아)검진 준비' : '영유아 건강검진 준비';
+    const intro = isOral
+      ? '구강검진 당일에는 아이 건강수첩과 예방접종 수첩을 챙기고, 평소 칫솔질 횟수·간식 습관·씹는 모습을 메모해 가면 좋아요.'
+      : '검진 당일에는 아이 건강수첩, 예방접종 수첩, 문진표를 챙기고 평소 수면·수유·식사·배변을 메모해 가면 좋아요.';
+    const steps = isOral
+      ? [
+          ['치과 검진기관 확인', '구강검진은 검진기관으로 지정된 치과에서 받아요. 아이가 편한 시간에 예약해 주세요.'],
+          ['치아 상태 · 칫솔질 습관', '충치(우식)와 칫솔질 습관을 확인하고, 불소 도포·불소 치약 사용법을 물어보세요.'],
+          ['받은 날짜 · 소견 기록', '받은 날짜와 치과에서 들은 내용을 ‘치아검진’ 탭에 남겨 두면 다음 검진에 챙기기 쉬워요.']
+        ]
+      : [
+          ['건강수첩 · 문진표', '문진표는 검진기관에서 받거나 건강보험공단에서 미리 작성할 수 있어요.'],
+          ['성장 · 발달 확인', '키·몸무게·머리둘레를 재고 발달 선별검사를 함께 해요. 궁금한 점은 메모해 가서 물어보세요.'],
+          ['받은 날짜 · 키·몸무게 기록', '검진일을 누르면 키·몸무게와 또래 평균 비교를 적을 수 있어요. 다음 검진에서 비교하기 좋아요.']
+        ];
+    const sub = isOral ? '영유아 구강검진 1~4차 · 국가 무료 구강검진' : '영유아 건강검진 1~8차 · 국가 무료 건강검진';
     return '<div class="ai-card">' +
-        '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><b>영유아 검진 · 구강검진 준비</b></div>' +
+        '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><b>' + headTitle + '</b></div>' +
         '<p>' + lead + '</p>' +
-        '<p>검진 당일에는 아이 건강수첩, 예방접종 수첩, 문진표를 챙기고 평소 수면·수유·식사·배변을 메모해 가면 좋아요.</p>' +
+        '<p>' + esc(intro) + '</p>' +
       '</div>' +
-      '<h3 class="sect-title">검진 전 이렇게 챙겨요 <span>국가 무료 건강검진</span></h3>' +
+      '<h3 class="sect-title">검진 전 이렇게 챙겨요 <span>' + sub + '</span></h3>' +
       '<div class="recipe-list">' +
-        '<div class="recipe"><span class="r-step">1</span><div><b>건강수첩 · 문진표</b><span>문진표는 검진기관에서 받거나 건강보험공단에서 미리 작성할 수 있어요.</span></div></div>' +
-        '<div class="recipe"><span class="r-step">2</span><div><b>성장 · 발달 확인</b><span>키·몸무게·머리둘레를 재고 발달 선별검사를 함께 해요. 궁금한 점은 메모해 가서 물어보세요.</span></div></div>' +
-        '<div class="recipe"><span class="r-step">3</span><div><b>구강검진</b><span>치아 상태와 칫솔질 습관을 확인해요. 18개월 이후 30개월마다 이어서 받아요.</span></div></div>' +
+        steps.map(function (st, i) { return '<div class="recipe"><span class="r-step">' + (i + 1) + '</span><div><b>' + esc(st[0]) + '</b><span>' + esc(st[1]) + '</span></div></div>'; }).join('') +
       '</div>' +
-      '<div class="vax-nip"><div class="vax-nip-txt"><b>국민건강보험공단</b><span>영유아 검진 기간 조회 · 검진기관 찾기</span></div>' +
+      '<div class="vax-nip"><div class="vax-nip-txt"><b>국민건강보험공단</b><span>' + (isOral ? '구강검진 기간 조회 · 검진기관 찾기' : '영유아 검진 기간 조회 · 검진기관 찾기') + '</span></div>' +
         '<a class="btn btn-sm btn-soft" href="https://www.nhis.or.kr" target="_blank" rel="noopener noreferrer">공단 홈페이지</a></div>' +
       '<p class="fine">참고용 안내예요 · 검진 시기와 항목은 국민건강보험공단과 검진기관 안내를 확인해 주세요.</p>';
   }
@@ -6227,7 +6275,7 @@
       '</div>' +
       composer +
       '<ul class="cm-list">' + posts + '</ul>' +
-      '<p class="fine">쑥쑥이 엄마 커뮤니티예요 · 가족 코드로 연결하면 새 글·공감·댓글이 실시간으로 저장되고, 연결 전에는 이 기기에 저장돼요.</p>';
+      '<p class="fine">애기어때 엄마 커뮤니티예요 · 가족 코드로 연결하면 새 글·공감·댓글이 실시간으로 저장되고, 연결 전에는 이 기기에 저장돼요.</p>';
   }
 
   function buildCommunityGuide(stage, day, now) {
@@ -6671,7 +6719,7 @@
      ========================================================= */
   function openPanel(widgetKey) {
     lastOpenTile = widgetKey;
-    if (widgetKey === 'checkup') { vaxFolder = 'checkup'; widgetKey = 'vaccine'; }
+    if (widgetKey === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; widgetKey = 'vaccine'; }
     else if (widgetKey === 'vaccine') { vaxFolder = 'vax'; }
     openWidget = widgetKey;
     activeQ = null;
@@ -6727,7 +6775,7 @@
 
   function switchWidget(key) {
     const tileKey = key;
-    if (key === 'checkup') { vaxFolder = 'checkup'; key = 'vaccine'; }
+    if (key === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; key = 'vaccine'; }
     else if (key === 'vaccine') { vaxFolder = 'vax'; }
     if (!WIDGETS[key]) return;
     const pm = $('#photoModal');
@@ -7757,10 +7805,22 @@
       }
 
       /* ---- 💉 예방접종 · 🩺 영유아·치아검진 폴더 ---- */
+      if (act === 'checkup-tab') {
+        const t = el.dataset.tab === 'oral' ? 'oral' : 'health';
+        if (checkupTab !== t) {
+          checkupTab = t;
+          renderPanel({ resetScroll: true });
+          const a1 = $('#paneAction'); if (a1) a1.scrollTop = 0;
+          const sc1 = coachScrollEl(); if (sc1) sc1.scrollTop = 0; else { const g1 = $('#paneGuideBody'); if (g1) g1.scrollTop = 0; }
+          restoreFocus('[data-act="checkup-tab"][data-tab="' + checkupTab + '"]');
+        }
+        return;
+      }
       if (act === 'vax-folder') {
         const f = el.dataset.folder === 'checkup' ? 'checkup' : 'vax';
         if (vaxFolder !== f) {
           vaxFolder = f;
+          if (f === 'checkup') checkupTab = 'health';
           renderPanel({ resetScroll: true });
           const a0 = $('#paneAction'); if (a0) a0.scrollTop = 0;
           const sc0 = coachScrollEl(); if (sc0) sc0.scrollTop = 0; else { const g0 = $('#paneGuideBody'); if (g0) g0.scrollTop = 0; }

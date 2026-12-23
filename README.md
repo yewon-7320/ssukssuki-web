@@ -1,4 +1,4 @@
-# 쑥쑥이 · 올인원 육아 홈보드 (ssukssuki-web)
+# 애기어때 · 올인원 육아 홈보드 (ssukssuki-web)
 
 수유·수면·배변·이유식·병원·필수예방접종 37종·트렌드 쇼핑·성장컷·SNS 스튜디오·사운드&동화 49곡·엄마 커뮤니티를 **한 화면(100dvh, 스크롤 0) 오브제 보드**에 담고, **6자리 초대 코드**로 아빠·친정엄마와 실시간 동기화하는 상용 웹앱(PWA)입니다.
 
@@ -52,7 +52,7 @@ NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/preview
 
 ## 4. 1번 `퐁퐁이`(꿈결공방) 0원 무료 캐릭터 체험 원터치 연동
 
-쑥쑥이는 **누구나 무료로 쓰는 올인원 육아 보드(PWA)** 이고, 퐁퐁이(꿈결공방)는 **0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화** 퍼널로 연결됩니다.
+애기어때는 **누구나 무료로 쓰는 올인원 육아 보드(PWA)** 이고, 퐁퐁이(꿈결공방)는 **0원 무료 캐릭터 체험 → 9,900원~ 올모션 동화 영화** 퍼널로 연결됩니다.
 
 - **아이 이름·월령 자동 전달**: 현재 선택된 아이(첫째/둘째)의 이름과 월령(개월)이 `https://dreamworkshop-web.vercel.app/preview?name={아이이름}&age={개월}&from=ssukssuki` 로 자동으로 넘어갑니다.
   - 신생아(생후 42일) → `age=1`, 이유식(생후 6개월) → `age=6`, 유아기(생후 13개월) → `age=13`
@@ -65,7 +65,7 @@ NEXT_PUBLIC_DREAMWORKSHOP_URL=https://dreamworkshop-web.vercel.app/preview
 
 ## 5. PWA · 아이폰 홈화면 설치
 
-- `public/manifest.json`: `name: "쑥쑥이 · 올인원 육아 홈보드"`, `display: "standalone"`, `start_url: "/"`
+- `public/manifest.json`: `name: "애기어때 · 올인원 육아 홈보드"`, `display: "standalone"`, `start_url: "/"`
 - `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `apple-touch-icon`, `viewport-fit=cover` 및 CSS `env(safe-area-inset-*)` 적용
 - `public/sw.js`: 앱 쉘 + 이미지 + 사운드 런타임 캐시 (API는 네트워크 우선)
 - **아이폰 Safari**에서 링크를 열고 **공유 → 홈 화면에 추가**를 누르면 앱처럼 전체 화면으로 실행됩니다.

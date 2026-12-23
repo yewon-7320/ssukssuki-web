@@ -36,7 +36,7 @@ export default function SsukssukiApp() {
       await loadScript("/ssukssuki-cloud.js");
       await loadScript("/board.js");
     })().catch((err) => {
-      console.error("[쑥쑥이] 부팅 오류:", err);
+      console.error("[애기어때] 부팅 오류:", err);
     });
   }, []);
 

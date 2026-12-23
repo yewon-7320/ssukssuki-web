@@ -1,5 +1,5 @@
 /* =========================================================================
-   쑥쑥이 클라우드 브리지 — 가족 공간(6자리 초대 코드) · 실시간 동기화 · AI 코치 API
+   애기어때 클라우드 브리지 — 가족 공간(6자리 초대 코드) · 실시간 동기화 · AI 코치 API
    - board.js(미니앱 이식 런타임)의 localStorage 변화를 감지해 Supabase/API로 동기화합니다.
    - Supabase 환경변수가 없으면 서버 메모리 데모 저장소로 동일하게 동작합니다.
    ========================================================================= */
@@ -159,7 +159,7 @@
   function enqueue(label, fn) {
     queue = queue.then(function () {
       return Promise.resolve().then(fn).catch(function (e) {
-        console.warn("[쑥쑥이 클라우드] " + label + " 실패:", e && e.message ? e.message : e);
+        console.warn("[애기어때 클라우드] " + label + " 실패:", e && e.message ? e.message : e);
         state.lastError = (e && e.message) || "동기화 오류";
         saveState();
       });
@@ -202,7 +202,7 @@
     if (!state.family) return "";
     var name = currentChildName();
     var origin = (window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "";
-    return "[쑥쑥이] " + name + " 가족 공간 초대\n" +
+    return "[애기어때] " + name + " 가족 공간 초대\n" +
       (state.member ? state.member.display_name + "님이 " : "") +
       name + "의 수유·수면·기저귀·예방접종·성장컷 기록을 가족과 함께 남길 수 있어요.\n" +
       "같이 기록하면 실시간으로 동기화돼요. 6자리 초대 코드를 입력해 주세요.\n" +
@@ -259,8 +259,8 @@
         '<div class="cp-kakao">' +
           '<div class="cp-kakao-head"><span class="cp-kakao-badge">TALK</span>카카오톡 초대 미리보기</div>' +
           '<div class="cp-bubble">' +
-            "<b>[쑥쑥이] " + esc(currentChildName()) + " 가족 공간 초대</b>" +
-            '<p class="cp-bubble-text">' + esc(invite.replace("[쑥쑥이] " + currentChildName() + " 가족 공간 초대\n", "")) + "</p>" +
+            "<b>[애기어때] " + esc(currentChildName()) + " 가족 공간 초대</b>" +
+            '<p class="cp-bubble-text">' + esc(invite.replace("[애기어때] " + currentChildName() + " 가족 공간 초대\n", "")) + "</p>" +
           "</div>" +
           '<p class="cf-hint">복사한 초대 문구를 카카오톡 대화방에 붙여넣어 주세요. 가족이 6자리 코드로 합류하면 같은 기록·예방접종·성장컷·커뮤니티가 10초마다 자동으로 맞춰져요.</p>' +
         "</div>" +
@@ -628,7 +628,7 @@
       lastVersion = snap.version || "";
       if (boardReady) refreshBoard(opts.refreshModal !== true);
     } catch (e) {
-      console.warn("[쑥쑥이 클라우드] 스냅샷 반영 오류:", e);
+      console.warn("[애기어때 클라우드] 스냅샷 반영 오류:", e);
     } finally {
       hydrating = false;
       window.__sssHydrating = false;
@@ -686,7 +686,7 @@
       .catch(function (e) {
         state.lastError = (e && e.message) || "동기화 오류";
         saveState();
-        console.warn("[쑥쑥이 클라우드] 동기화 실패:", state.lastError);
+        console.warn("[애기어때 클라우드] 동기화 실패:", state.lastError);
       })
       .then(function () {
         syncing = false;
