@@ -1149,7 +1149,7 @@
     if (cat === 'diaper') return '오늘 소변 ' + day.pee + '회 · 대변 ' + day.poop + '회를 기록했어요.';
     if (cat === 'health') {
       const t = getLastTemp(now);
-      let s = '오늘 마지막 체온은 ' + t.value.toFixed(1) + '°C예요.';
+      let s = hasTempReading(t) ? '오늘 마지막 체온은 ' + t.value.toFixed(1) + '°C예요.' : '오늘 체온 기록은 아직 없어요.';
       const medAt = Number(lsGet(ck(K.medAt))) || 0;
       if (medAt && medAt <= now) s += ' 해열제를 먹인 지 ' + fmtElapsed(now - medAt) + ' 지났어요.';
       return s;
@@ -1295,7 +1295,7 @@
           foodDone: foodDone, foodTotal: FOODS.length,
           medAgoMin: medAt ? Math.max(0, Math.round((now - medAt) / 60000)) : null
         },
-        temp: { value: temp.value, at: temp.at },
+        temp: hasTempReading(temp) ? { value: temp.value, at: temp.at } : {},
         vaccinations: {
           doneExpected: v.doneExpected, expected: v.expected.length,
           due: v.due.map(function (x) { return vaxTitle(x.d); }),
@@ -1771,6 +1771,12 @@
   let coachQuoteDate = '';
   let coachQuoteIdx = 0;
   let coachClearArmedAt = 0;
+  /* ---------- 🧹 초기화 모드 state ---------- */
+  let tabResetArmed = null;   // `${childId}:${tabKey}`
+  let tabResetExpiresAt = 0;
+  let tabResetTimer = 0;
+  let tileResetArmed = false;
+  let tileResetTimer = 0;
 
   /* =========================================================
      Data access
@@ -1865,6 +1871,125 @@
     if (!suf) return k.indexOf('@') === -1;
     return k.length > suf.length && k.slice(-suf.length) === suf;
   }
+
+  /* =========================================================
+     🧹 초기화 모드 — 탭별 · 전체 기록 비우기
+     샘플/예시 기준 숫자가 새로고침 후 다시 살아나지 않도록
+     아이별 플래그(bh_reset_*)로 기본 예시 기록을 끈다.
+     ========================================================= */
+  const RESET_FLAGS = {
+    feed: 'bh_reset_feed', diaper: 'bh_reset_diaper', hospital: 'bh_reset_temp',
+    photo: 'bh_reset_photo', food: 'bh_reset_food'
+  };
+  const TAB_RESET_META = {
+    feed: { label: '수유·수면 기록', done: '수유·수면 기록을 모두 0으로 비웠어요' },
+    diaper: { label: '기저귀 기록', done: '기저귀 기록을 모두 0으로 비웠어요' },
+    hospital: { label: '병원·체온 기록', done: '체온·해열제·진료 기록을 모두 비웠어요' },
+    photo: { label: '성장컷', done: '성장컷을 0컷으로 비웠어요' },
+    food: { label: '이유식 기록', done: '이유식·알레르기 기록을 모두 0으로 비웠어요' },
+    vaccine: { label: '필수예방접종 기록', done: '필수예방접종 완료 기록을 모두 비웠어요' },
+    checkup: { label: '영유아·치아검진 기록', done: '건강검진·치아검진·발달체크 기록을 모두 비웠어요' }
+  };
+  function resetFlag(name, id) { return lsGet(ck(RESET_FLAGS[name], id)) === '1'; }
+  function setResetFlag(name, on, id) {
+    if (on) lsSet(ck(RESET_FLAGS[name], id), '1');
+    else lsRemove(ck(RESET_FLAGS[name], id));
+  }
+  function clearChildKeys(id, match) {
+    lsKeys().forEach(function (k) {
+      if (!keyInChildScope(k, id)) return;
+      if (match(k)) lsRemove(k);
+    });
+  }
+  function removeKeyIfPresent(key) { if (lsGet(key) != null) lsRemove(key); }
+  function clearLogsOfTypes(id, types) {
+    clearChildKeys(id, function (k) {
+      if (k.indexOf(K.logPrefix) !== 0) return false;
+      try {
+        const o = JSON.parse(lsGet(k) || 'null');
+        return !!(o && types.indexOf(o.type) >= 0);
+      } catch (e) { return false; }
+    });
+  }
+  function resetFeedFor(id) {
+    clearLogsOfTypes(id, ['formula', 'breast', 'pump', 'sleep']);
+    clearChildKeys(id, function (k) {
+      return k.indexOf(K.sleepStart) === 0 || k.indexOf(K.dayHistory) === 0 || k.indexOf(K.feedLast) === 0;
+    });
+    setResetFlag('feed', true, id);
+    if (id === activeChildId()) feedDraft = null;
+  }
+  function resetDiaperFor(id) {
+    clearLogsOfTypes(id, ['diaper_pee', 'diaper_poop']);
+    setResetFlag('diaper', true, id);
+    if (id === activeChildId()) { pendingStoolNote = ''; stoolCheck = { photo: null, color: null, chips: {} }; }
+  }
+  function resetHospitalFor(id) {
+    clearChildKeys(id, function (k) {
+      return k.indexOf(K.tempLast) === 0 || k.indexOf(K.medDosePrefix) === 0 ||
+        k.indexOf(K.medAt) === 0 || k.indexOf(K.bookingPrefix) === 0;
+    });
+    setResetFlag('hospital', true, id);
+    if (id === activeChildId()) { sliderTemp = null; resetMedDraft(); rashCheck = { photo: null, color: null, chips: {} }; }
+  }
+  function resetPhotoFor(id) {
+    clearChildKeys(id, function (k) {
+      return k.indexOf(K.photoPrefix) === 0 || k.indexOf(K.lastShare) === 0;
+    });
+    setResetFlag('photo', true, id);
+    if (id === activeChildId()) { photoFilter = 'all'; photoAgeFilter = 'all'; uploadError = ''; }
+  }
+  function resetFoodFor(id) {
+    clearChildKeys(id, function (k) {
+      return k.indexOf(K.foodPrefix) === 0 || k.indexOf(K.allergyPrefix) === 0 || k.indexOf(K.readyPrefix) === 0;
+    });
+    setResetFlag('food', true, id);
+  }
+  function resetVaccineFor(id) {
+    VAX_DOSES.forEach(function (d) { removeKeyIfPresent(ck(K.vaxPrefix + d.id, id)); });
+    if (id === activeChildId()) vaxFilter = 'upcoming';
+  }
+  function resetCheckupFor(id) {
+    CHECKUP_ITEMS.forEach(function (d) {
+      removeKeyIfPresent(ck(K.vaxPrefix + d.id, id));
+      removeKeyIfPresent(ck('bh_chkmeta_' + d.id, id));
+    });
+    Object.keys(DEV_CHECK).forEach(function (stageKey) {
+      (DEV_CHECK[stageKey] || []).forEach(function (g, gi) {
+        (g.items || []).forEach(function (t, ii) {
+          removeKeyIfPresent(ck(K.devPrefix + devItemKey(stageKey, gi, ii), id));
+        });
+      });
+    });
+  }
+  function resetTabFor(tab, id) {
+    const cid = id || activeChildId();
+    if (tab === 'feed') resetFeedFor(cid);
+    else if (tab === 'diaper') resetDiaperFor(cid);
+    else if (tab === 'hospital') resetHospitalFor(cid);
+    else if (tab === 'photo') resetPhotoFor(cid);
+    else if (tab === 'food') resetFoodFor(cid);
+    else if (tab === 'vaccine') resetVaccineFor(cid);
+    else if (tab === 'checkup') resetCheckupFor(cid);
+  }
+  function resetAllTabsFor(id) {
+    const cid = id || activeChildId();
+    resetFeedFor(cid); resetDiaperFor(cid); resetHospitalFor(cid);
+    resetPhotoFor(cid); resetFoodFor(cid); resetVaccineFor(cid); resetCheckupFor(cid);
+    if (cid === activeChildId()) {
+      pendingStoolNote = ''; uploadError = ''; sliderTemp = null; photoFilter = 'all'; photoAgeFilter = 'all';
+      stoolCheck = { photo: null, color: null, chips: {} }; rashCheck = { photo: null, color: null, chips: {} };
+      resetMedDraft();
+    }
+  }
+  function clearTabResetArm() {
+    tabResetArmed = null; tabResetExpiresAt = 0;
+    window.clearTimeout(tabResetTimer);
+  }
+  function clearTileResetArm() {
+    tileResetArmed = false;
+    window.clearTimeout(tileResetTimer);
+  }
   function setActiveChild(id) {
     if (!getChildren().some(function (c) { return c.id === id; })) return;
     lsSet(K.activeChild, id);
@@ -1916,6 +2041,7 @@
   }
   function switchChild(id) {
     if (id === activeChildId()) return false;
+    clearTabResetArm();
     setActiveChild(id);
     activeQ = null; shopCat = null; photoFilter = 'all'; teaserOpen = false;
     pendingStoolNote = ''; sliderTemp = null; uploadError = ''; snsFlash = null;
@@ -1933,6 +2059,8 @@
 
   function baselineLogs(stage, now) {
     const out = [];
+    const noFeed = resetFlag('feed');
+    const noDiaper = resetFlag('diaper');
     function add(type, h, m, extra) {
       const t = todayAt(h, m, now);
       if (t <= now) {
@@ -1960,7 +2088,12 @@
       add('diaper_pee', 14, 10); add('diaper_pee', 16, 5);
       addSleep(0, 0, 6, 0); addSleep(8, 50, 10, 10); addSleep(14, 30, 15, 20);
     }
-    return out;
+    if (!noFeed && !noDiaper) return out;
+    return out.filter(function (rec) {
+      if (rec.type === 'diaper_pee' || rec.type === 'diaper_poop') return !noDiaper;
+      if (rec.type === 'formula' || rec.type === 'breast' || rec.type === 'sleep') return !noFeed;
+      return true;
+    });
   }
 
   function storedLogs(now) {
@@ -2093,9 +2226,17 @@
     const hist = dayHistoryGet();
     const yKey = ymd(startOfToday(now) - 43200000);
     const saved = hist[yKey];
-    const y = (saved && typeof saved === 'object') ? saved : YDAY_DEMO[stage];
+    if (saved && typeof saved === 'object') {
+      return {
+        demo: false, none: false,
+        mlDiff: day.totalMl - (Number(saved.ml) || 0),
+        sleepDiff: day.sleepMin - (Number(saved.sleepMin) || 0)
+      };
+    }
+    if (resetFlag('feed')) return { demo: false, none: true, mlDiff: 0, sleepDiff: 0 };
+    const y = YDAY_DEMO[stage];
     return {
-      demo: !(saved && typeof saved === 'object'),
+      demo: true, none: false,
       mlDiff: day.totalMl - (Number(y.ml) || 0),
       sleepDiff: day.sleepMin - (Number(y.sleepMin) || 0)
     };
@@ -2105,6 +2246,13 @@
   function ydayDiffClass(d) { return d > 0 ? 'is-up' : (d < 0 ? 'is-down' : 'is-flat'); }
   function yesterdayPillHtml(stage, day, now) {
     const yd = yesterdayCompare(stage, day, now);
+    if (yd.none) {
+      return '<div class="yday-pill" role="status" aria-label="어제 같은 기준 대비 한 줄 비교">' +
+          '<span class="yday-ic" aria-hidden="true">🌱</span>' +
+          '<span class="yday-txt"><b>새로 시작했어요</b> · 오늘 첫 기록을 남기면 어제와 비교해 드려요</span>' +
+          '<span class="yday-tag">오늘 첫 기록</span>' +
+        '</div>';
+    }
     const same = yd.mlDiff === 0 && yd.sleepDiff === 0;
     return '<div class="yday-pill" role="status" aria-label="어제 같은 기준 대비 한 줄 비교">' +
         '<span class="yday-ic" aria-hidden="true">📊</span>' +
@@ -2165,8 +2313,10 @@
         }
       } catch (e) { /* ignore */ }
     }
+    if (resetFlag('hospital')) return { value: null, at: 0, base: false, empty: true };
     return { value: 36.8, at: Math.min(todayAt(9, 0, now), now), base: true };
   }
+  function hasTempReading(t) { return !!t && typeof t.value === 'number' && isFinite(t.value); }
 
   function tempStatus(v) {
     if (v >= 39.0) return { label: '고열', cls: 'is-fever' };
@@ -2184,6 +2334,7 @@
         if (o && o.status) return { status: o.status, days: Number(o.days) || 0 };
       } catch (e) { /* ignore */ }
     }
+    if (resetFlag('food')) return { status: 'idle', days: 0 };
     return { status: def.status, days: def.days };
   }
   function isFoodDone(id) { return lsGet(ck(K.foodPrefix + id)) != null; }
@@ -2642,6 +2793,7 @@
         at: at, date: dateOk ? p.date : ymd(at), memo: typeof p.memo === 'string' ? p.memo : '', deco: photoDecoOf(p)
       };
     });
+    if (resetFlag('photo')) return ups;
     return ups.concat(SAMPLE_PHOTOS);
   }
 
@@ -3263,6 +3415,30 @@
       if (tg) { toggleTile(tg.getAttribute('data-tile-toggle')); return; }
       const mv = e.target.closest('[data-tile-move]');
       if (mv) { if (!mv.disabled) moveTile(mv.getAttribute('data-tile-key'), mv.getAttribute('data-tile-move')); return; }
+      const allCancel = e.target.closest('[data-tile-reset-cancel]');
+      if (allCancel) { clearTileResetArm(); renderTileModal(); return; }
+      const allBtn = e.target.closest('[data-tile-reset-all]');
+      if (allBtn) {
+        if (!tileResetArmed) {
+          tileResetArmed = true;
+          window.clearTimeout(tileResetTimer);
+          tileResetTimer = window.setTimeout(function () {
+            if (tileResetArmed) { tileResetArmed = false; const tm = $('#tileModal'); if (tm && !tm.hidden) renderTileModal(); }
+          }, 4200);
+          renderTileModal();
+          const b = $('#tileModal [data-tile-reset-all]');
+          if (b) b.focus({ preventScroll: true });
+        } else {
+          const nm = getName();
+          resetAllTabsFor(activeChildId());
+          clearTileResetArm();
+          closeTileModal();
+          renderHeader(); renderBoard(); updateStatus();
+          if (openWidget) renderPanel({ resetScroll: true });
+          toast(nm + '의 모든 탭 기록을 0으로 비웠어요 · 이제 내 아이로 새로 시작해요');
+        }
+        return;
+      }
       if (e.target.closest('[data-tile-reset]') || e.target.closest('[data-tile-all]')) {
         resetTiles();
       }
@@ -3297,8 +3473,16 @@
         '</div>' +
       '</div>';
     }).join('');
+    const resetZone = '<div class="modal-reset-zone" role="group" aria-label="모든 탭 기록 초기화">' +
+        '<b class="modal-reset-title">🌱 내 아이로 새로 시작하기</b>' +
+        '<p class="modal-reset-desc">' + esc(getName()) + '의 7개 기록 탭(수유·수면 · 기저귀 · 병원·체온 · 성장컷 · 이유식 · 필수예방접종 · 영유아·치아검진)을 한 번에 0으로 비워요. 아이 이름 · 생년월일 · D-day · 폴더 설정은 그대로 남아요.</p>' +
+        '<button type="button" class="modal-reset-all' + (tileResetArmed ? ' is-armed' : '') + '" data-tile-reset-all>' +
+          (tileResetArmed ? '한 번 더 누르면 ' + esc(getName()) + '의 모든 기록을 비워요' : '모든 탭 기록 0으로 비우기 (내 아이로 새로 시작)') + '</button>' +
+        (tileResetArmed ? '<button type="button" class="modal-reset-cancel" data-tile-reset-cancel>취소</button>' : '') +
+      '</div>';
     body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 고르고 <b>▲ ▼</b>로 순서를 바꿔요 · 홈 보드에서 타일을 <b>길게 눌러</b>도 바로 순서를 바꿀 수 있어요 · 수유·수면은 히어로 카드로 맨 위 고정 · 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
       '<div class="tile-toggle-list">' + rows + '</div>' +
+      resetZone +
       '<div class="cf-actions"><button type="button" class="btn btn-soft" data-tile-reset>기본 순서 · 전체 켜기</button>' +
       '<button type="button" class="btn btn-primary" id="tileModalDone">완료</button></div>';
   }
@@ -3338,6 +3522,7 @@
     toast(tileLabel(key) + (hidden.indexOf(key) >= 0 ? ' 폴더를 숨겼어요' : ' 폴더를 켰어요'));
   }
   function openTileModal() {
+    clearTileResetArm();
     const m = ensureTileModal();
     renderTileModal();
     m.hidden = false;
@@ -3345,6 +3530,7 @@
     const closeBtn = $('#tileModalClose'); if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
   function closeTileModal() {
+    clearTileResetArm();
     const m = $('#tileModal');
     if (m) m.hidden = true;
   }
@@ -3442,10 +3628,17 @@
     }
     if (key === 'hospital') {
       const t = getLastTemp(now);
-      const st = tempStatus(t.value);
       const oc = openClinics(now);
-      const gauge = clamp(Math.round((t.value - 35.5) / 4.5 * 100), 0, 100);
       const mb = medTileBadge(now);
+      if (!hasTempReading(t)) {
+        return {
+          big: '—', unit: '°', gauge: 0, icon: 'i-thermo', medBadge: mb,
+          pill: '체온 기록 없음',
+          aria: '체온 기록 없음, 지금 진료 중 ' + oc.openCount + '곳' + (mb ? ', ' + mb.text : '')
+        };
+      }
+      const st = tempStatus(t.value);
+      const gauge = clamp(Math.round((t.value - 35.5) / 4.5 * 100), 0, 100);
       return {
         big: t.value.toFixed(1), unit: '°', gauge: gauge, icon: 'i-thermo', medBadge: mb,
         pill: st.label === '정상' ? '정상 체온' : st.label + ' 주의',
@@ -3471,8 +3664,8 @@
       const cover = photos[0];
       const photoAge = snsDDay(stage) + ' · ' + ageMonthsText(Math.max(0, ageDaysFor(stage)));
       return {
-        big: String(photos.length), unit: '컷', age: photoAge, obj: 'photo', photo: cover ? cover.src : '/assets/trend-photo-2.jpg',
-        aria: '오늘 성장컷 ' + photos.length + '컷, ' + photoAge + ', #' + (TAGS[topTag] || '웃는얼굴') + ' 무드'
+        big: String(photos.length), unit: '컷', age: photoAge, obj: photos.length ? 'photo' : '', photo: cover ? cover.src : '',
+        aria: '오늘 성장컷 ' + photos.length + '컷, ' + photoAge + (photos.length ? ', #' + (TAGS[topTag] || '웃는얼굴') + ' 무드' : ', 사진 없음')
       };
     }
     if (key === 'sound') {
@@ -3643,7 +3836,7 @@
       let visual = '';
       if (c.obj === 'sfx') {
         visual = '<span class="w-obj is-sfx" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></span>';
-      } else if (c.obj) {
+      } else if (c.obj && c.photo) {
         visual = '<span class="w-obj is-' + c.obj + '" aria-hidden="true"><img src="' + esc(c.photo) + '" alt=""></span>';
       } else if (c.ring) {
         visual = ringHtml(c.ring);
@@ -4328,10 +4521,10 @@
     if (mode === 'edit') {
       const c = getChildren().find(function (x) { return x.id === id; });
       if (!c) return;
-      childModal = { mode: 'edit', id: c.id, name: c.name, stage: c.stage, emoji: c.emoji, color: c.color, birthDate: c.birthDate || '', gender: c.gender || '', feeding: c.feeding || '', photo: c.photo || '', confirmDelete: false, confirmReset: false, stageTouched: false };
+      childModal = { mode: 'edit', id: c.id, name: c.name, stage: c.stage, emoji: c.emoji, color: c.color, birthDate: c.birthDate || '', gender: c.gender || '', feeding: c.feeding || '', photo: c.photo || '', confirmDelete: false, confirmReset: false, confirmResetAll: false, stageTouched: false };
     } else {
       const n = getChildren().length;
-      childModal = { mode: 'add', id: null, name: '', stage: 'newborn', emoji: CHILD_EMOJIS[n % CHILD_EMOJIS.length], color: CHILD_COLORS[n % CHILD_COLORS.length], birthDate: '', gender: '', feeding: '', photo: '', confirmDelete: false, confirmReset: false, stageTouched: false };
+      childModal = { mode: 'add', id: null, name: '', stage: 'newborn', emoji: CHILD_EMOJIS[n % CHILD_EMOJIS.length], color: CHILD_COLORS[n % CHILD_COLORS.length], birthDate: '', gender: '', feeding: '', photo: '', confirmDelete: false, confirmReset: false, confirmResetAll: false, stageTouched: false };
     }
     renderChildModal();
     const modal = $('#childModal');
@@ -4415,6 +4608,12 @@
         '<button type="button" class="btn btn-sm btn-primary" data-act="cf-save">' + (m.mode === 'edit' ? '저장' : '추가하기') + '</button>' +
       '</div>' +
       (onlyOne ? '<p class="cf-hint cf-single-hint">아이가 한 명일 때는 지우지 않고 편집만 할 수 있어요 · 이름·생년월일·사진·아이콘은 자유롭게 바꿀 수 있어요.</p>' : '') +
+      (m.mode === 'edit' ? '<div class="cf-reset-all-row" role="group" aria-label="모든 탭 기록 초기화">' +
+        '<b class="cf-reset-all-title">🌱 내 아이로 새로 시작하기</b>' +
+        '<p class="cf-reset-all-desc">' + esc(m.name.trim() || getName()) + '의 7개 기록 탭을 한 번에 0으로 비워요. 이름 · 생년월일 · D-day · 설정은 그대로 남아요.</p>' +
+        '<button type="button" class="cf-reset-all-btn' + (m.confirmResetAll ? ' is-armed' : '') + '" data-act="cf-reset-all">' + (m.confirmResetAll ? '한 번 더 누르면 모든 기록을 비워요' : '모든 탭 기록 0으로 비우기 (내 아이로 새로 시작)') + '</button>' +
+        (m.confirmResetAll ? '<button type="button" class="cf-reset-all-cancel" data-act="cf-reset-all-cancel">취소</button>' : '') +
+      '</div>' : '') +
       (m.mode === 'edit' ? '<div class="cf-reset-row"><button type="button" class="cf-reset-btn' + (m.confirmReset ? ' is-armed' : '') + '" data-act="cf-reset-samples">' + (m.confirmReset ? '한 번 더 누르면 기본 샘플로 되돌려요' : '기본 샘플(하늘이·하랑이)로 되돌리기') + '</button></div>' : '') +
       '';
     updateChildModalLive();
@@ -5571,15 +5770,16 @@
     const tabs = checkTabsHtml('hospital', hospitalTab, '🌡️ 체온·해열제 기록', '📷 피부 발진 사진 점검');
     if (hospitalTab === 'photo') return tabs + buildCheckSectionHtml(RASH_CHECK, rashCheck);
     const t = getLastTemp(now);
-    const st = tempStatus(t.value);
-    const sv = clamp(sliderTemp == null ? t.value : sliderTemp, 35.5, 40);
-    function presetPressed(v) { return (!t.base && Math.abs(t.value - v) < 0.05) ? 'true' : 'false'; }
+    const hasT = hasTempReading(t);
+    const st = hasT ? tempStatus(t.value) : { label: '기록 없음', cls: '' };
+    const sv = clamp(sliderTemp == null ? (hasT ? t.value : 36.8) : sliderTemp, 35.5, 40);
+    function presetPressed(v) { return (hasT && !t.base && Math.abs(t.value - v) < 0.05) ? 'true' : 'false'; }
     return tabs + medBannerHtml(now) + '<div class="temp-card">' +
         '<div class="temp-now">' +
-          '<span class="temp-val" id="tempVal">' + t.value.toFixed(1) + '<small>°C</small></span>' +
+          '<span class="temp-val" id="tempVal">' + (hasT ? t.value.toFixed(1) : '—') + '<small>°C</small></span>' +
           '<span class="temp-status ' + st.cls + '">' + st.label + '</span>' +
         '</div>' +
-        '<p class="temp-note">' + (t.base ? '기본 예시 체온' : '오늘 ' + fmtTime(t.at) + ' 기록' + (t.voice ? ' · 말로 기록' : '')) + ' · 생후 3개월 미만은 38.0°C 이상이면 바로 진료!</p>' +
+        '<p class="temp-note">' + (hasT ? (t.base ? '기본 예시 체온' : '오늘 ' + fmtTime(t.at) + ' 기록' + (t.voice ? ' · 말로 기록' : '')) : '아직 체온 기록이 없어요 · 아래에서 오늘 체온을 기록해 보세요') + ' · 생후 3개월 미만은 38.0°C 이상이면 바로 진료!</p>' +
         '<div class="preset-row">' +
           '<button type="button" class="btn btn-sm btn-soft" data-act="temp-preset" data-temp="36.8" aria-pressed="' + presetPressed(36.8) + '">36.8°C</button>' +
           '<button type="button" class="btn btn-sm btn-soft" data-act="temp-preset" data-temp="37.5" aria-pressed="' + presetPressed(37.5) + '">37.5°C</button>' +
@@ -5598,10 +5798,13 @@
 
   function buildHospitalGuide(stage, day, now) {
     const t = getLastTemp(now);
-    const v = t.value;
+    const hasT = hasTempReading(t);
+    const v = hasT ? t.value : null;
     let cardCls = '', title = '체온·발열 대응', msg = '';
     const under3m = stage === 'newborn';
-    if (v >= 38.0) {
+    if (!hasT) {
+      msg = '아직 체온 기록이 없어요. 체온을 기록하면 열 대응 안내를 보여 드려요. ' + (under3m ? '생후 3개월 미만은 38.0°C 이상이면 바로 진료받아야 해요.' : '해열제는 같은 성분 기준 4~6시간 간격을 지켜요.');
+    } else if (v >= 38.0) {
       cardCls = ' is-alert';
       if (under3m) {
         msg = '지금 ' + v.toFixed(1) + '°C · 생후 3개월 미만 아기는 38.0°C 이상이면 즉시 소아과나 응급실에 연락하세요. 해열제를 임의로 먹이기 전에 전화 상담이 먼저예요.';
@@ -6019,10 +6222,12 @@
     if (vaxFolder === 'checkup') return buildCheckupGuide(stage, now);
     const s = vaxSummary(stage, now);
     const t = getLastTemp(now);
-    const ts = tempStatus(t.value);
-    const fever = t.value >= 37.5;
+    const hasT = hasTempReading(t);
+    const ts = hasT ? tempStatus(t.value) : null;
+    const fever = hasT && t.value >= 37.5;
     let tempMsg;
-    if (t.value >= 38.0) tempMsg = '지금은 발열이 있어요. 접종 전에 소아과에 먼저 전화해 일정을 조정하세요.';
+    if (!hasT) tempMsg = '아직 체온 기록이 없어요. 접종 전에 체온을 한 번 재서 기록해 두면 좋아요.';
+    else if (t.value >= 38.0) tempMsg = '지금은 발열이 있어요. 접종 전에 소아과에 먼저 전화해 일정을 조정하세요.';
     else if (fever) tempMsg = '미열이에요. 컨디션을 살피고 접종 전 소아과에 한 번 확인해 주세요.';
     else tempMsg = '컨디션이 좋으면 예방접종을 받을 수 있어요. 접종 수첩과 편한 옷을 챙기세요.';
     const overdueTip = s.overdue.length
@@ -6032,7 +6237,9 @@
       : '';
     return '<div class="ai-card' + (fever ? ' is-warn' : '') + '">' +
         '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-thermo"></use></svg><b>접종 전 · 오늘 체온 체크</b></div>' +
-        '<p>지금 체온 <strong>' + t.value.toFixed(1) + '°C · ' + esc(ts.label) + '</strong> (' + (t.base ? '기본 예시 체온' : fmtTime(t.at) + ' 기록' + (t.voice ? ' · 말로 기록' : '')) + ')</p>' +
+        (hasT
+          ? '<p>지금 체온 <strong>' + t.value.toFixed(1) + '°C · ' + esc(ts.label) + '</strong> (' + (t.base ? '기본 예시 체온' : fmtTime(t.at) + ' 기록' + (t.voice ? ' · 말로 기록' : '')) + ')</p>'
+          : '<p>지금 체온 <strong>기록 없음</strong></p>') +
         '<p>' + esc(tempMsg) + '</p>' +
         '<button type="button" class="btn btn-soft btn-block vax-guide-btn" data-act="vax-open-hospital"><svg class="ic" aria-hidden="true"><use href="#i-thermo"></use></svg>병원·체온 위젯에서 체온·해열제 기록하기</button>' +
       '</div>' +
@@ -6179,7 +6386,7 @@
     const ageFilters = ['all'].concat(ageLabels).map(function (a) {
       return '<button type="button" class="filter-chip" data-act="photo-age-filter" data-age="' + esc(a) + '" aria-pressed="' + (photoAgeFilter === a) + '">' + (a === 'all' ? '월령 전체' : esc(a)) + '</button>';
     }).join('');
-    const grid = shown.length ? shown.map(function (p) { return photoCardHtml(p, stage, now); }).join('') : '<p class="empty">이 조건의 사진이 아직 없어요. 사진을 추가하거나 다른 필터를 골라 보세요.</p>';
+    const grid = shown.length ? shown.map(function (p) { return photoCardHtml(p, stage, now); }).join('') : '<p class="empty">' + (photos.length ? '이 조건의 사진이 아직 없어요. 사진을 추가하거나 다른 필터를 골라 보세요.' : '아직 성장컷이 없어요 · 📷 바로 찍기나 🖼️ 사진 올리기로 첫 컷을 남겨 보세요.') + '</p>';
     const pickIds = ['look-ootd', (LOOKBOOK[stage] && LOOKBOOK[stage][0]) ? LOOKBOOK[stage][0].id : ''].filter(Boolean);
     return '<h3 class="sect-title">MZ 육아 픽 무드 <span>하트 탭 = 1초 북마크</span></h3>' +
       lookbookHtml(stage, pickIds) +
@@ -6218,7 +6425,9 @@
         '<div class="mood-head"><b>오늘의 무드 카드</b><span>스토리 카드</span></div>' +
         '<div class="mood-body">' +
           (cover ? '<span class="mood-frame"><img src="' + cover.src + '" alt=""></span>' : '') +
-          '<p class="mood-quote">“오늘 가장 많이 담긴 순간은 #' + esc(TAGS[topTag] || TAGS.smile) + '”<br>' + esc(getName()) + '의 하루를 스토리 카드로 담았어요.</p>' +
+          (photos.length
+            ? '<p class="mood-quote">“오늘 가장 많이 담긴 순간은 #' + esc(TAGS[topTag] || TAGS.smile) + '”<br>' + esc(getName()) + '의 하루를 스토리 카드로 담았어요.</p>'
+            : '<p class="mood-quote">아직 성장컷이 없어요.<br>' + esc(getName()) + '의 첫 순간을 사진으로 남겨 보세요.</p>') +
         '</div>' +
       '</div>';
 
@@ -6232,7 +6441,9 @@
       (lastShare ? '<p class="fine">' + fmtElapsed(now - lastShare) + ' 전에 가족 3명에게 공유했어요.</p>' : '<p class="fine">공유하면 가족 알림으로 오늘의 무드 카드가 가요.</p>') +
       '<div class="ai-card" style="margin-top:12px">' +
         '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>오늘의 자동 정리</b></div>' +
-        '<p>#웃는얼굴 ' + counts.smile + '장 · #OOTD ' + counts.ootd + '장 · #첫뒤집기 ' + counts.roll + '장 · #수유 후 ' + counts.afterfeed + '장. 오늘의 무드는 <strong>#' + esc(TAGS[topTag] || TAGS.smile) + '</strong>이에요.</p>' +
+        (photos.length
+          ? '<p>#웃는얼굴 ' + counts.smile + '장 · #OOTD ' + counts.ootd + '장 · #첫뒤집기 ' + counts.roll + '장 · #수유 후 ' + counts.afterfeed + '장. 오늘의 무드는 <strong>#' + esc(TAGS[topTag] || TAGS.smile) + '</strong>이에요.</p>'
+          : '<p>아직 사진이 없어요. 첫 성장컷을 올리면 오늘의 무드를 정리해 드려요.</p>') +
       '</div>';
   }
 
@@ -7114,6 +7325,38 @@
     return changed;
   }
 
+  /* ---------- 🧹 탭별 초기화 버튼 (패널 상단 인라인 2단 확인) ---------- */
+  function activeResetTabKey(w) {
+    if (w === 'vaccine') return vaxFolder === 'checkup' ? 'checkup' : 'vaccine';
+    return TAB_RESET_META[w] ? w : null;
+  }
+  function resetRowHtml(w) {
+    const key = activeResetTabKey(w);
+    if (!key) return '';
+    const meta = TAB_RESET_META[key];
+    const armedId = activeChildId() + ':' + key;
+    const armed = tabResetArmed === armedId && Date.now() <= tabResetExpiresAt;
+    if (armed) {
+      return '<div class="tab-reset-row is-armed" role="group" aria-label="이 탭 초기화 확인">' +
+          '<span class="tab-reset-txt"><b>' + esc(getName()) + ' · ' + esc(meta.label) + ' 초기화</b>' +
+            '<small>이 탭 기록을 모두 0으로 비워요 · 되돌릴 수 없어요</small></span>' +
+          '<span class="tab-reset-btns">' +
+            '<button type="button" class="tab-reset-cancel" data-act="tab-reset-cancel">취소</button>' +
+            '<button type="button" class="tab-reset-btn is-armed" data-act="tab-reset" data-tab="' + key + '">네, 비우기</button>' +
+          '</span>' +
+        '</div>';
+    }
+    const restore = (key === 'photo' && resetFlag('photo'))
+      ? '<button type="button" class="tab-reset-restore" data-act="tab-reset-restore" data-tab="photo">샘플 다시 불러오기</button>'
+      : '';
+    return '<div class="tab-reset-row" role="group" aria-label="이 탭 초기화">' +
+        '<span class="tab-reset-txt">이 탭 기록만 0으로 비워요</span>' +
+        '<span class="tab-reset-btns">' + restore +
+          '<button type="button" class="tab-reset-btn" data-act="tab-reset" data-tab="' + key + '">이 탭 초기화</button>' +
+        '</span>' +
+      '</div>';
+  }
+
   function renderPanel(opts) {
     opts = opts || {};
     if (!openWidget) return;
@@ -7146,7 +7389,7 @@
     const sa = opts.resetScroll ? 0 : a.scrollTop;
     const oldSc = coachScrollEl();
     const sg = opts.resetScroll ? 0 : (oldSc ? oldSc.scrollTop : g.scrollTop);
-    a.innerHTML = ACTION_BUILDERS[w](stage, day, now);
+    a.innerHTML = resetRowHtml(w) + ACTION_BUILDERS[w](stage, day, now);
     devStampFx = null;
     g.classList.add('is-coach');
     g.innerHTML = coachGuideHtml(w, stage, day, now);
@@ -7201,6 +7444,7 @@
      Panel open / close / switch
      ========================================================= */
   function openPanel(widgetKey) {
+    clearTabResetArm();
     lastOpenTile = widgetKey;
     if (widgetKey === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; widgetKey = 'vaccine'; }
     else if (widgetKey === 'vaccine') { vaxFolder = 'vax'; }
@@ -7231,6 +7475,7 @@
   }
 
   function closePanel() {
+    clearTabResetArm();
     const w = openWidget;
     coachClearArmedAt = 0;
     coachOpenKb = null;
@@ -7259,6 +7504,7 @@
   }
 
   function switchWidget(key) {
+    clearTabResetArm();
     const tileKey = key;
     if (key === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; key = 'vaccine'; }
     else if (key === 'vaccine') { vaxFolder = 'vax'; }
@@ -7960,6 +8206,24 @@
             toast((removed ? removed.name : '아이') + '를 목록에서 지웠어요 · ' + getChildren().length + '명 남았어요');
           }
         }
+      } else if (act === 'cf-reset-all') {
+        if (!childModal.confirmResetAll) {
+          childModal.confirmResetAll = true;
+          renderChildModal();
+          refocusModal('[data-act="cf-reset-all"]');
+        } else {
+          const rid = childModal.id;
+          const nm = (childModal.name || '').trim() || getName();
+          resetAllTabsFor(rid);
+          closeChildModal();
+          activeQ = null; photoFilter = 'all'; photoAgeFilter = 'all'; teaserOpen = false;
+          resetCheckState(); commOpenPost = null; commCmtDraft = '';
+          renderHeader(); renderBoard(); updateStatus();
+          if (openWidget) renderPanel({ resetScroll: true });
+          toast(nm + '의 모든 탭 기록을 0으로 비웠어요 · 이제 내 아이로 새로 시작해요');
+        }
+      } else if (act === 'cf-reset-all-cancel') {
+        if (childModal) { childModal.confirmResetAll = false; renderChildModal(); refocusModal('[data-act="cf-reset-all"]'); }
       } else if (act === 'cf-reset-samples') {
         if (!childModal.confirmReset) {
           childModal.confirmReset = true;
@@ -8382,6 +8646,55 @@
       const stage = getStage();
       let msg = null;
       let keepScroll = true;
+
+      /* ---- 🧹 탭별 초기화 (인라인 2단 확인) · 샘플 사진 다시 불러오기 ---- */
+      if (act === 'tab-reset' || act === 'tab-reset-cancel' || act === 'tab-reset-restore') {
+        const tabKey = el.dataset.tab || activeResetTabKey(openWidget);
+        if (!tabKey || !TAB_RESET_META[tabKey]) return;
+        if (act === 'tab-reset-cancel') {
+          clearTabResetArm();
+          renderPanel();
+          const rb = $('#paneAction [data-act="tab-reset"]');
+          if (rb) rb.focus({ preventScroll: true });
+          return;
+        }
+        if (act === 'tab-reset-restore') {
+          if (tabKey === 'photo') {
+            setResetFlag('photo', false);
+            photoFilter = 'all'; photoAgeFilter = 'all';
+            renderPanel(); renderBoard(); updateStatus();
+            const rbtn = $('#paneAction [data-act="tab-reset"]');
+            if (rbtn) rbtn.focus({ preventScroll: true });
+            toast('샘플 사진 ' + SAMPLE_PHOTOS.length + '컷을 다시 불러왔어요');
+          }
+          return;
+        }
+        const armedId = activeChildId() + ':' + tabKey;
+        if (tabResetArmed !== armedId || now > tabResetExpiresAt) {
+          tabResetArmed = armedId;
+          tabResetExpiresAt = now + 4000;
+          window.clearTimeout(tabResetTimer);
+          tabResetTimer = window.setTimeout(function () {
+            if (tabResetArmed === armedId) {
+              tabResetArmed = null; tabResetExpiresAt = 0;
+              if (openWidget) renderPanel();
+            }
+          }, 4200);
+          renderPanel();
+          const rbtn2 = $('#paneAction [data-act="tab-reset"]');
+          if (rbtn2) rbtn2.focus({ preventScroll: true });
+        } else {
+          const nm = getName();
+          const meta = TAB_RESET_META[tabKey];
+          resetTabFor(tabKey);
+          clearTabResetArm();
+          renderHeader(); renderBoard(); updateStatus();
+          renderPanel();
+          toast(nm + ' · ' + meta.done);
+        }
+        return;
+      }
+      if (tabResetArmed) clearTabResetArm();
 
       if (act === 'diaper-tab' || act === 'hospital-tab') {
         const nextTab = el.dataset.tab === 'photo' ? 'photo' : 'log';
