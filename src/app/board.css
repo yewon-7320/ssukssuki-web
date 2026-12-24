@@ -3886,3 +3886,32 @@ html, body { overscroll-behavior: none; }
   .widget.objet.is-hero .w-ring-ic { width: 96px; height: 96px; }
   .sw-pill .sw-pill-ic { width: 29px; height: 29px; }
 }
+
+/* =========================================================================
+   📸 v10 · 성장컷 타일 — 카메라 아이콘 배지와 아기 사진 겹침 0%
+   배지(우측 상단) 바로 아래에 사진을 두고, 배지 경계와 1px도 겹치지 않게 분리한다.
+   · 모바일: 배지 top 7 + 50 = bottom 57 → 사진 top 61 (4px 여백), 우측 정렬
+   · 짧은 화면(≤760h): 이 타일만 배지 34px(top 3 → bottom 37)로 줄이고 사진 top 40 (3px 여백)
+     — 82px 타일에서도 아기 얼굴이 보일 만큼 사진 높이를 확보
+   · 데스크톱(≥900): 배지 top 10 + 54 = bottom 64 → 사진 top 70 (6px 여백)
+   ========================================================================= */
+.widget.objet[data-widget="photo"] .w-obj {
+  top: 61px; right: 7px; bottom: 9px;
+  border-radius: 12px;
+}
+.widget.objet[data-widget="photo"] .w-obj img { object-position: 50% 20%; }
+@media (max-height: 760px) and (max-width: 899px) {
+  /* 짧은 화면에서는 배지(34px)와 사진을 둘 다 들어갈 만큼만 줄여 얼굴이 보이게 한다 */
+  .widget.objet[data-widget="photo"] .w-badge { top: 3px; right: 3px; width: 34px; height: 34px; }
+  .widget.objet[data-widget="photo"] .w-badge .w-badge-ic { width: 30px; height: 30px; }
+  .widget.objet[data-widget="photo"] .w-obj {
+    top: 40px; right: 4px; bottom: 5px;
+    border-radius: 10px;
+  }
+}
+@media (min-width: 900px) {
+  .widget.objet[data-widget="photo"] .w-obj {
+    top: 70px; right: 10px; bottom: 16px;
+    border-radius: 14px;
+  }
+}
