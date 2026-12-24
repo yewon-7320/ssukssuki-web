@@ -560,6 +560,24 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .child-add .ic { width: 15px; height: 15px; }
 .child-add:active { opacity: .7; }
 
+/* 아이 칩 + 작은 연필(설정) 버튼 — 어느 아이든 바로 아이 설정 열기 */
+.child-slot { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; }
+.child-edit {
+  position: relative; z-index: 1; flex: 0 0 auto;
+  width: 28px; height: 28px; margin-left: -5px; align-self: flex-start;
+  display: grid; place-items: center;
+  border-radius: 50%; border: 1.5px solid var(--surface);
+  background: var(--stone); color: var(--ink-2);
+  box-shadow: 0 2px 6px -3px rgba(40, 30, 20, .5);
+}
+.child-edit::before { content: ''; position: absolute; inset: -7px; }
+.child-edit .ic { width: 13px; height: 13px; stroke-width: 2; }
+.child-edit:active { transform: scale(.94); }
+.child-slot.is-active .child-edit { background: var(--cp-color, #5B6E58); border-color: var(--surface); color: #FFFFFF; }
+.cp-av { background: var(--stone); background: color-mix(in srgb, var(--cp-color, #5B6E58) 20%, var(--surface)); }
+.cp-av.has-photo { padding: 0; overflow: hidden; background: var(--surface); }
+.cp-av img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+
 .age-line {
   flex: 0 0 auto; display: inline-flex; align-items: center;
   padding: 2px 9px; border-radius: 999px;
@@ -661,6 +679,51 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .cf-actions .btn { flex: 1; }
 .cf-danger { background: var(--danger-bg); color: var(--danger-ink); border-color: transparent; }
 .cf-hint { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+/* 아이 설정 모달 — 프로필 미리보기 · 생년월일 라이브 미리보기 */
+.cf-profile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.cf-avatar {
+  flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 28px; line-height: 1;
+  background: var(--stone); background: color-mix(in srgb, var(--cp-color, #5B6E58) 20%, var(--surface));
+  border: 1.5px solid var(--line-2); overflow: hidden;
+}
+.cf-avatar.has-photo { padding: 0; }
+.cf-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cf-profile-txt { flex: 1 1 90px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cf-profile-txt b { font-family: var(--font-round); font-weight: 400; font-size: 18px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-profile-txt span { font-size: 12.5px; font-weight: 700; color: var(--ink-2); letter-spacing: -.01em; }
+.cf-photo-btns { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; align-items: stretch; margin-left: auto; }
+.cf-photo-btns .btn { min-height: 36px; padding: 0 12px; gap: 5px; white-space: nowrap; }
+.cf-photo-btns .ic { width: 15px; height: 15px; }
+.cf-birth-row { display: flex; align-items: center; gap: 6px; }
+.cf-birth-row .cf-input { flex: 1 1 auto; min-width: 0; }
+.cf-birth-row .btn { flex: 0 0 auto; min-height: 44px; }
+.cf-birth-row .btn[hidden] { display: none; }
+.cf-age-live {
+  display: flex; align-items: center; gap: 6px; margin-top: 2px; padding: 8px 11px;
+  border-radius: 12px; background: var(--sage-soft); color: var(--sage-ink);
+  font-size: 13px; font-weight: 800; letter-spacing: -.01em; line-height: 1.35; word-break: keep-all;
+}
+.cf-age-dot { flex: 0 0 auto; font-size: 13px; line-height: 1; }
+.cf-auto {
+  display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px;
+  background: var(--sage-soft); color: var(--sage-ink); font-style: normal;
+  font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; vertical-align: 1px;
+}
+.cf-auto[hidden] { display: none; }
+.cf-chip.is-rec { border-color: var(--ink-2); }
+.cf-chip.is-rec::after { content: ' 추천'; font-size: 10px; font-weight: 800; opacity: .7; }
+.cf-chip[aria-pressed="true"].is-rec::after { content: ' ✓'; }
+.cf-single-hint { margin-top: 10px; text-align: center; }
+.cf-reset-row { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); text-align: center; }
+.cf-reset-btn {
+  min-height: 40px; padding: 0 8px; border: 0; background: transparent;
+  font-size: 12px; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px;
+}
+.cf-reset-btn.is-armed { color: var(--danger-ink); font-weight: 800; }
+.cf-actions { flex-wrap: wrap; }
+.cf-actions .cf-danger { flex: 1 1 100%; }
+.cf-actions .cf-danger + .btn { flex: 1; }
 
 /* =========================================================================
    Home board — single-screen matte objet tiles

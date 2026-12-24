@@ -325,6 +325,8 @@
         return {
           id: String(c.id), name: String(c.name).slice(0, 10), stage: (c.stage === "solids" || c.stage === "toddler") ? c.stage : "newborn",
           emoji: c.emoji || "🌙", color: c.color || "#5B6E58",
+          birthDate: (typeof c.birthDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.birthDate)) ? c.birthDate : "",
+          gender: c.gender || "", feeding: c.feeding || "", photo: c.photo || "",
         };
       });
     }
@@ -356,7 +358,7 @@
     var kids = localChildrenList();
     var children = kids.map(function (c) {
       var days = STAGE_DAYS[c.stage] || 42;
-      return { clientId: c.id, name: c.name, stage: c.stage, stageDays: days, birthDate: dateFromDays(days), emoji: c.emoji, color: c.color };
+      return { clientId: c.id, name: c.name, stage: c.stage, stageDays: days, birthDate: c.birthDate || dateFromDays(days), emoji: c.emoji, color: c.color };
     });
     var logs = [];
     var vaccinations = [];
@@ -456,14 +458,26 @@
       // ---- children ----
       var serverChildren = snap.children || [];
       if (serverChildren.length) {
+        // 기기에만 있는 설정(성별·수유 방식·사진)은 같은 아이 id로 이어서 보존한다.
+        var localBefore = {};
+        try {
+          (lsJson("bh_children", []) || []).forEach(function (c) { if (c && c.id) localBefore[String(c.id)] = c; });
+        } catch (e) { localBefore = {}; }
         var localChildren = serverChildren.map(function (c) {
           var stage = (c.stage === "solids" || c.stage === "toddler") ? c.stage : "newborn";
+          var cid = c.client_id || c.id;
+          var prev = localBefore[String(cid)] || {};
+          var bd = (typeof c.birth_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.birth_date.slice(0, 10))) ? c.birth_date.slice(0, 10) : "";
           return {
-            id: c.client_id || c.id,
+            id: cid,
             name: c.name,
             stage: stage,
             emoji: c.avatar_emoji || "🌙",
             color: c.color || "#5B6E58",
+            birthDate: bd || prev.birthDate || "",
+            gender: prev.gender || "",
+            feeding: prev.feeding || "",
+            photo: prev.photo || "",
           };
         });
         lsSetRaw("bh_children", JSON.stringify(localChildren));
@@ -473,7 +487,9 @@
         }
         var childMap = {};
         serverChildren.forEach(function (c) {
-          childMap[c.client_id || c.id] = JSON.stringify([c.name, c.stage, c.avatar_emoji || "🌙", c.color || "#5B6E58"]);
+          var cid = c.client_id || c.id;
+          var bd = (typeof c.birth_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.birth_date.slice(0, 10))) ? c.birth_date.slice(0, 10) : "";
+          childMap[cid] = JSON.stringify([c.name, c.stage, c.avatar_emoji || "🌙", c.color || "#5B6E58", bd]);
         });
         lsSetRaw(CHILD_MAP_KEY, JSON.stringify(childMap));
       }
@@ -1054,7 +1070,7 @@
   }
 
   function childSig(c) {
-    return JSON.stringify([c.name, c.stage, c.emoji || "🌙", c.color || "#5B6E58"]);
+    return JSON.stringify([c.name, c.stage, c.emoji || "🌙", c.color || "#5B6E58", c.birthDate || ""]);
   }
   function syncChildren(list) {
     if (!state.family) return;
@@ -1072,7 +1088,7 @@
           method: "POST",
           body: {
             action: "upsert", code: code,
-            child: { clientId: c.id, name: c.name, stage: c.stage, stageDays: days, birthDate: dateFromDays(days), emoji: c.emoji || "🌙", color: c.color || "#5B6E58" },
+            child: { clientId: c.id, name: c.name, stage: c.stage, stageDays: days, birthDate: c.birthDate || dateFromDays(days), emoji: c.emoji || "🌙", color: c.color || "#5B6E58" },
           },
         }).then(function () {
           var cur = lsJson(CHILD_MAP_KEY, {});

@@ -140,6 +140,32 @@
     return stage === 'solids' ? '#생후6개월' : (stage === 'toddler' ? '#생후13개월' : '#생후42일');
   }
 
+  /* ---------- 생년월일 → 실제 생후 일수 ----------
+     아이 생년월일이 있으면 오늘 기준 실제 일수로 계산한다(출생 예정일이면 음수).
+     없으면 기존처럼 월령 단계 기본값(42·180·407일)을 쓴다. */
+  function parseBirthYmd(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+    if (!m) return null;
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    const dt = new Date(y, mo - 1, d, 12, 0, 0);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+    return dt.getTime();
+  }
+  function validYmdStr(s) {
+    const b = parseBirthYmd(s);
+    if (b == null) return '';
+    const d = new Date(b);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function daysSinceBirth(birthDate, now) {
+    const b = parseBirthYmd(birthDate);
+    if (b == null) return null;
+    const today = new Date(now == null ? Date.now() : now);
+    today.setHours(0, 0, 0, 0);
+    const bd = new Date(b);
+    bd.setHours(0, 0, 0, 0);
+    return Math.round((today.getTime() - bd.getTime()) / 86400000);
+  }
   /* 생후 일수 → 개월수 (30일 = 1개월 · 30일 미만은 신생아)
      예: 42일 → 1개월, 182일 → 6개월, 400일 → 13개월, 29일 → 신생아 */
   function ageMonthsFromDays(days) {
@@ -148,12 +174,52 @@
     return Math.floor(d / 30);
   }
   function ageMonthsText(days) {
-    const m = ageMonthsFromDays(days);
+    const d = Number(days) || 0;
+    if (d < 0) return '출산 전';
+    const m = ageMonthsFromDays(d);
     return m < 1 ? '신생아' : m + '개월';
   }
-  function ageDaysText(stage) { return '생후 ' + STAGES[stage].days + '일'; }
-  function ageLineText(stage) { return ageDaysText(stage) + ' · ' + ageMonthsText(STAGES[stage].days); }
-  function ageCtxText(stage) { return ageDaysText(stage) + ' (' + ageMonthsText(STAGES[stage].days) + ')'; }
+  function ageWordText(days) {
+    const d = Math.max(0, Number(days) || 0);
+    const m = ageMonthsFromDays(d);
+    return m < 1 ? '생후 1개월 미만' : '생후 ' + m + '개월';
+  }
+  /* 생후 일수에 맞는 권장 단계 — 신생아 0~5개월 / 이유식 6~12개월 / 유아기 13개월+ */
+  function stageFromAgeDays(days) {
+    const d = Number(days) || 0;
+    if (d < 180) return 'newborn';
+    if (d < 390) return 'solids';
+    return 'toddler';
+  }
+  /* 활성 아이의 생후 일수 (음수면 출생 예정일) */
+  function ageDaysFor(stage) {
+    const c = activeChild();
+    if (c) {
+      const d = daysSinceBirth(c.birthDate);
+      if (d != null) return d;
+    }
+    return (STAGES[stage] || STAGES.newborn).days;
+  }
+  function ageDaysText(stage) {
+    const d = ageDaysFor(stage);
+    if (d < 0) return '출산까지 D-' + (-d);
+    return '생후 ' + d + '일';
+  }
+  function ageLineText(stage) {
+    const d = ageDaysFor(stage);
+    if (d < 0) return '출산까지 D-' + (-d);
+    return '생후 ' + d + '일 · ' + ageMonthsText(d);
+  }
+  function ageCtxText(stage) {
+    const d = ageDaysFor(stage);
+    if (d < 0) return '출산까지 D-' + (-d);
+    return '생후 ' + d + '일 (' + ageMonthsText(d) + ')';
+  }
+  function ageTagFor(stage) {
+    const d = ageDaysFor(stage);
+    if (d < 0) return '출산 전 맞춤';
+    return '생후 ' + d + '일 맞춤';
+  }
 
   const WIDGETS = {
     feed: { name: '수유·수면', tone: 'sage', icon: 'ci-feed', title: '수유·수면 기록' },
@@ -1117,7 +1183,7 @@
 
   function coachKbReply(entry, q, stage, day, now) {
     const name = getName();
-    const ageLine = STAGES[stage].ageLine;
+    const ageLine = ageLineText(stage);
     const parts = [];
     parts.push(name + ' 엄마, "' + q + '"에 대해 알려드릴게요.');
     parts.push('');
@@ -1149,7 +1215,7 @@
 
   function coachGenericReply(q, stage, day, now) {
     const name = getName();
-    const ageLine = STAGES[stage].ageLine;
+    const ageLine = ageLineText(stage);
     const cat = detectCareCat(q);
     const careMap = {
       feed: '수유 간격과 오늘 먹은 양을 적어 두고, 배고파 보이면 시계보다 아이 반응을 먼저 봐 주세요. 수유 뒤 트림을 시키고 15분 정도 세워 안아 주세요.',
@@ -1221,7 +1287,7 @@
       const medAt = Number(lsGet(ck(K.medAt))) || 0;
       const ctx = {
         question: q,
-        child: { name: getName(), stage: stage, ageLine: STAGES[stage].ageLine, ageDays: STAGES[stage].days },
+        child: { name: getName(), stage: stage, ageLine: ageLineText(stage), ageDays: Math.max(0, ageDaysFor(stage)) },
         day: {
           totalMl: day.totalMl, breastCount: day.breastCount, sleepMin: day.sleepMin, sleeping: day.sleeping,
           pee: day.pee, poop: day.poop, diaperTotal: day.diaperTotal,
@@ -1380,7 +1446,7 @@
         '</button>' +
         (open ? '<div class="kb-body">' +
           (e.tips && e.tips.length ? '<ul class="kb-tips">' + e.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
-          (sn ? '<p class="kb-stage-note"><b>지금 ' + esc(getName()) + ' · ' + esc(STAGES[stage].ageLine) + '</b> ' + esc(sn) + '</p>' : '') +
+          (sn ? '<p class="kb-stage-note"><b>지금 ' + esc(getName()) + ' · ' + esc(ageLineText(stage)) + '</b> ' + esc(sn) + '</p>' : '') +
           (e.red ? '<p class="kb-red"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>' + esc(e.red) + '</span></p>' : '') +
           '<button type="button" class="btn btn-sm btn-soft kb-ask-btn" data-act="coach-kb-ask" data-kb="' + esc(e.id) + '">' + esc(getName()) + '에게 이 주제로 물어보기</button>' +
         '</div>' : '') +
@@ -1406,7 +1472,7 @@
     const cards = list.map(function (e) { return coachKbCardHtml(e, stage); }).join('');
     return '<section class="coach-kb" aria-label="육아 지식 검색">' +
         '<div class="kb-stage">' +
-          '<div class="kb-stage-head"><b>지금 ' + esc(name) + ' · ' + esc(STAGES[stage].ageLine) + '에게 필요한 지식</b><span>월령별</span></div>' +
+          '<div class="kb-stage-head"><b>지금 ' + esc(name) + ' · ' + esc(ageLineText(stage)) + '에게 필요한 지식</b><span>월령별</span></div>' +
           '<div class="kb-picks">' + picks + '</div>' +
         '</div>' +
         '<div class="kb-cat-row" role="group" aria-label="육아 지식 카테고리">' + cats + '</div>' +
@@ -1710,18 +1776,40 @@
      Data access
      ========================================================= */
   /* ---------- Children (multi-child, 연년생) ---------- */
-  const CHILD_EMOJIS = ['🌙', '🌿', '☀️', '🍑', '🌼', '🐣', '🫧', '⭐'];
-  const CHILD_COLORS = ['#5B6E58', '#D96B4B', '#C89B3C', '#5A7D9A', '#7A5A7A', '#181615'];
+  const CHILD_EMOJIS = ['🌙', '🌿', '☀️', '🍑', '🌼', '🐣', '🫧', '⭐', '🍓', '🐻'];
+  const CHILD_COLORS = ['#5B6E58', '#D96B4B', '#C89B3C', '#5A7D9A', '#7A5A7A', '#181615', '#E8738C', '#3E9C9A'];
+  const CHILD_GENDERS = [{ id: '', label: '선택 안 함' }, { id: 'girl', label: '여아' }, { id: 'boy', label: '남아' }];
+  const CHILD_FEEDINGS = [{ id: '', label: '선택 안 함' }, { id: 'breast', label: '모유' }, { id: 'formula', label: '분유' }, { id: 'mixed', label: '혼합' }];
+  const CHILD_PHOTO_MAX = 200;
   const DEFAULT_SIBLING = { id: 'sib1', name: '하랑이', stage: 'toddler', emoji: '🌿', color: '#D96B4B' };
 
   function validStage(s) { return (s === 'newborn' || s === 'solids' || s === 'toddler') ? s : null; }
+  function validGender(s) { return (s === 'girl' || s === 'boy') ? s : ''; }
+  function validFeeding(s) { return (s === 'breast' || s === 'formula' || s === 'mixed') ? s : ''; }
+  function validChildPhoto(s) {
+    if (typeof s !== 'string' || s.length > 600000) return '';
+    return /^data:image\/(jpeg|jpg|png|webp);base64,/.test(s) ? s : '';
+  }
+  function cleanChild(c, i) {
+    return {
+      id: String(c.id),
+      name: String(c.name).trim().slice(0, 10) || '아이',
+      stage: validStage(c.stage) || 'newborn',
+      emoji: c.emoji || CHILD_EMOJIS[i % CHILD_EMOJIS.length],
+      color: c.color || CHILD_COLORS[i % CHILD_COLORS.length],
+      birthDate: validYmdStr(c.birthDate),
+      gender: validGender(c.gender),
+      feeding: validFeeding(c.feeding),
+      photo: validChildPhoto(c.photo)
+    };
+  }
 
   function defaultChildren() {
     const legacyName = ((lsGet(K.name) || '').trim().slice(0, 10)) || '하늘이';
     const legacyStage = validStage(lsGet(K.stage)) || 'newborn';
     return [
-      { id: 'main', name: legacyName, stage: legacyStage, emoji: '🌙', color: '#5B6E58' },
-      Object.assign({}, DEFAULT_SIBLING)
+      cleanChild({ id: 'main', name: legacyName, stage: legacyStage, emoji: '🌙', color: '#5B6E58' }, 0),
+      cleanChild(Object.assign({}, DEFAULT_SIBLING), 1)
     ];
   }
   function getChildren() {
@@ -1732,14 +1820,7 @@
       try {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr)) {
-          const clean = arr.filter(function (c) { return c && c.id && c.name; }).map(function (c, i) {
-            return {
-              id: String(c.id), name: String(c.name).trim().slice(0, 10) || '아이',
-              stage: validStage(c.stage) || 'newborn',
-              emoji: c.emoji || CHILD_EMOJIS[i % CHILD_EMOJIS.length],
-              color: c.color || CHILD_COLORS[i % CHILD_COLORS.length]
-            };
-          });
+          const clean = arr.filter(function (c) { return c && c.id && c.name; }).map(cleanChild);
           if (clean.length) list = clean;
         }
       } catch (e) { /* fall through to default */ }
@@ -1765,6 +1846,13 @@
   }
   function getStage() { return activeChild().stage; }
   function getName() { return activeChild().name; }
+  function childAgeLine(c) {
+    if (!c) return '';
+    const d = daysSinceBirth(c.birthDate);
+    if (d == null) return (STAGES[validStage(c.stage) || 'newborn']).ageLine;
+    if (d < 0) return '출산까지 D-' + (-d);
+    return '생후 ' + d + '일 · ' + ageMonthsText(d);
+  }
 
   /* key scoping: the default child “main” keeps the original legacy keys untouched */
   function childSuffix(id) {
@@ -1784,7 +1872,12 @@
   function nextLocalId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function addChild(data) {
     const list = getChildren().slice();
-    const c = { id: nextLocalId('c'), name: data.name, stage: data.stage, emoji: data.emoji, color: data.color };
+    const n = list.length;
+    const c = cleanChild(Object.assign({
+      id: nextLocalId('c'),
+      emoji: CHILD_EMOJIS[n % CHILD_EMOJIS.length],
+      color: CHILD_COLORS[n % CHILD_COLORS.length]
+    }, data), n);
     list.push(c);
     saveChildren(list);
     return c;
@@ -1793,7 +1886,7 @@
     const list = getChildren().slice();
     const i = list.findIndex(function (c) { return c.id === id; });
     if (i < 0) return;
-    list[i] = Object.assign({}, list[i], data);
+    list[i] = cleanChild(Object.assign({}, list[i], data), i);
     saveChildren(list);
     if (id === 'main') {
       if (data.name) lsSet(K.name, data.name);
@@ -1802,11 +1895,24 @@
   }
   function deleteChild(id) {
     const list = getChildren();
-    if (list.length <= 1 || id === 'main') return false;
+    if (list.length <= 1) return false;
     const next = list.filter(function (c) { return c.id !== id; });
+    if (!next.length || next.length === list.length) return false;
     saveChildren(next);
-    if (lsGet(K.activeChild) === id) lsSet(K.activeChild, next[0].id);
+    const activeId = lsGet(K.activeChild);
+    if (activeId === id || (activeId && !next.some(function (c) { return c.id === activeId; }))) {
+      lsSet(K.activeChild, next[0].id);
+    }
     return true;
+  }
+  /* 기본 샘플(하늘이 · 하랑이)로 되돌리기 — 저장된 기록 키(main·sib1)는 그대로 둔다 */
+  function resetSampleChildren() {
+    lsSet(K.name, '하늘이');
+    lsSet(K.stage, 'newborn');
+    const list = defaultChildren();
+    saveChildren(list);
+    lsSet(K.activeChild, 'main');
+    return list;
   }
   function switchChild(id) {
     if (id === activeChildId()) return false;
@@ -1821,7 +1927,7 @@
     renderBoard();
     if (openWidget) renderPanel({ resetScroll: true });
     const c = activeChild();
-    toast(c.name + ' · ' + STAGES[c.stage].ageLine + ' 홈보드로 전환했어요');
+    toast(c.name + ' · ' + ageLineText(c.stage) + ' 홈보드로 전환했어요');
     return true;
   }
 
@@ -1925,13 +2031,27 @@
     { key: 'pee', label: '소변' },
     { key: 'poop', label: '대변' }
   ];
-  function feedHidden() {
+  function feedHiddenFor(id) {
     let arr = null;
-    try { arr = JSON.parse(lsGet(ck(K.feedHidden)) || '[]'); } catch (e) { arr = []; }
+    try { arr = JSON.parse(lsGet(ck(K.feedHidden, id)) || '[]'); } catch (e) { arr = []; }
     if (!Array.isArray(arr)) arr = [];
     return arr.filter(function (k) { return FEED_BTN_DEFS.some(function (d) { return d.key === k; }); });
   }
-  function saveFeedHidden(arr) { lsSet(ck(K.feedHidden), JSON.stringify(arr)); }
+  function feedHidden() { return feedHiddenFor(activeChildId()); }
+  function saveFeedHiddenFor(id, arr) { lsSet(ck(K.feedHidden, id), JSON.stringify(arr)); }
+  function saveFeedHidden(arr) { saveFeedHiddenFor(activeChildId(), arr); }
+  /* 아이 설정의 수유 방식 → ⚙️ 버튼 맞춤(분유·모유 버튼)에 자연스럽게 반영 */
+  function applyFeedingFit(childId, feeding) {
+    if (!feeding) return;
+    let hid = feedHiddenFor(childId).slice();
+    function show(k) { hid = hid.filter(function (x) { return x !== k; }); }
+    function hide(k) { if (hid.indexOf(k) < 0) hid.push(k); }
+    if (feeding === 'breast') { show('breast'); hide('formula'); }
+    else if (feeding === 'formula') { show('formula'); hide('breast'); }
+    else if (feeding === 'mixed') { show('breast'); show('formula'); }
+    hid = FEED_BTN_DEFS.map(function (d) { return d.key; }).filter(function (k) { return hid.indexOf(k) >= 0; });
+    saveFeedHiddenFor(childId, hid);
+  }
   function feedLastDefaults() { return { ml: 120, breast: 15, pump: 80, sleepMin: 60, sleepStart: '' }; }
   function feedLastGet(field) {
     const raw = lsGet(ck(K.feedLast + field));
@@ -2105,7 +2225,7 @@
   }
   function vaxSummary(stage, now) {
     now = now || Date.now();
-    const age = STAGES[stage].days;
+    const age = ageDaysFor(stage);
     const list = VAX_DOSES.map(function (d, i) {
       const rec = vaxRecord(d.id);
       const it = { d: d, id: d.id, idx: i, title: vaxTitle(d), group: vaxGroup(d.group), rec: rec, diff: 0, left: 0 };
@@ -2166,7 +2286,7 @@
   /* ---------- 🩺 영유아·치아검진 요약 & 행 ---------- */
   function checkupSummary(stage, now, kind) {
     now = now || Date.now();
-    const age = STAGES[stage].days;
+    const age = ageDaysFor(stage);
     const pool = kind ? CHECKUP_ITEMS.filter(function (d) { return d.kind === kind; }) : CHECKUP_ITEMS;
     const list = pool.map(function (d) {
       const i = CHECKUP_ITEMS.indexOf(d);
@@ -2298,7 +2418,7 @@
     if (now - _lastVaxRemindCheck < 30000) return;
     _lastVaxRemindCheck = now;
     const stage = getStage();
-    const age = STAGES[stage].days;
+    const age = ageDaysFor(stage);
     const due = vaxRemindersDue(age);
     if (!due.length) return;
     if (vaxNotifPermission() !== 'granted') return;
@@ -2341,7 +2461,7 @@
     return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
   }
   function vaxIcsEvents(stage, now) {
-    const age = STAGES[stage].days;
+    const age = ageDaysFor(stage);
     const upcoming = VAX_DOSES.filter(function (d) { return !vaxRecord(d.id) && d.start > age; })
       .sort(function (a, b) { return a.start - b.start || a.end - b.end; });
     const starts = [];
@@ -2434,7 +2554,7 @@
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
     if (m) d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0).getTime();
     const diff = Math.round((today - startOfToday(d)) / 86400000);
-    return Math.max(0, STAGES[stage].days - diff);
+    return Math.max(0, ageDaysFor(stage) - diff);
   }
   function photoAgeTag(stage, dateStr, now) {
     const day = photoDayNumber(stage, dateStr, now);
@@ -3082,16 +3202,21 @@
     const list = getChildren();
     const cur = activeChild();
     const stage = cur.stage;
-    const st = STAGES[stage];
     const name = cur.name;
     const bar = $('#childBar');
     if (bar) {
       bar.innerHTML = list.map(function (c) {
         const on = c.id === cur.id;
-        return '<button type="button" class="child-pill' + (on ? ' is-active' : '') + '" data-child="' + esc(c.id) + '" aria-pressed="' + on + '" aria-label="' + esc(c.name + (on ? ' 정보 바꾸기' : ' 홈보드로 전환')) + '">' +
-            '<span class="cp-av" aria-hidden="true">' + esc(c.emoji || '🌙') + '</span>' +
-            '<span class="cp-name">' + esc(c.name) + '</span>' +
-          '</button>';
+        const col = esc(c.color || '#5B6E58');
+        const av = c.photo
+          ? '<span class="cp-av has-photo" aria-hidden="true"><img src="' + esc(c.photo) + '" alt=""></span>'
+          : '<span class="cp-av" aria-hidden="true">' + esc(c.emoji || '🌙') + '</span>';
+        return '<span class="child-slot' + (on ? ' is-active' : '') + '" style="--cp-color:' + col + '">' +
+            '<button type="button" class="child-pill' + (on ? ' is-active' : '') + '" data-child="' + esc(c.id) + '" aria-pressed="' + on + '" aria-label="' + esc(c.name + (on ? ' · 탭하면 아이 설정' : ' 홈보드로 전환')) + '">' +
+              av + '<span class="cp-name">' + esc(c.name) + '</span>' +
+            '</button>' +
+            '<button type="button" class="child-edit" data-child-edit="' + esc(c.id) + '" aria-label="' + esc(c.name + ' 아이 설정 편집') + '" title="아이 설정 편집"><svg class="ic" aria-hidden="true"><use href="#i-pencil"></use></svg></button>' +
+          '</span>';
       }).join('') +
       '<button type="button" class="child-add" id="childAddBtn" aria-label="아이 추가"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>아이 추가</button>';
     }
@@ -3312,8 +3437,8 @@
           aria: '오늘 이유식 ' + done + '끼 완료' + (next ? ', 다음 ' + next.name : ', 모두 완료')
         };
       }
-      const left = STAGES.solids.days - STAGES.newborn.days;
-      return { big: 'D-' + left, unit: '', icon: 'ci-food', pill: '6개월부터', aria: '이유식까지 D-' + left + ', 6개월부터 시작해요' };
+      const left = Math.max(0, STAGES.solids.days - ageDaysFor(stage));
+      return { big: left > 0 ? 'D-' + left : 'D-DAY', unit: '', icon: 'ci-food', pill: left > 0 ? '6개월부터' : '이유식 시작 시기', aria: left > 0 ? '이유식까지 D-' + left + ', 6개월부터 시작해요' : '이유식 시작 시기예요' };
     }
     if (key === 'hospital') {
       const t = getLastTemp(now);
@@ -3344,7 +3469,7 @@
       photos.forEach(function (p) { if (counts[p.tag] != null) counts[p.tag]++; });
       const topTag = TAG_ORDER.slice().sort(function (a, b) { return counts[b] - counts[a]; })[0];
       const cover = photos[0];
-      const photoAge = snsDDay(stage) + ' · ' + ageMonthsText(STAGES[stage].days);
+      const photoAge = snsDDay(stage) + ' · ' + ageMonthsText(Math.max(0, ageDaysFor(stage)));
       return {
         big: String(photos.length), unit: '컷', age: photoAge, obj: 'photo', photo: cover ? cover.src : '/assets/trend-photo-2.jpg',
         aria: '오늘 성장컷 ' + photos.length + '컷, ' + photoAge + ', #' + (TAGS[topTag] || '웃는얼굴') + ' 무드'
@@ -3390,7 +3515,7 @@
     }
     // sns
     const dday = snsDDay(stage);
-    const ddayAge = ageMonthsText(STAGES[stage].days);
+    const ddayAge = ageMonthsText(Math.max(0, ageDaysFor(stage)));
     return {
       big: dday, unit: '카드', age: ddayAge, obj: 'story', photo: snsPhotoFor('ootd', stage).src,
       aria: '#인스타스토리 · ' + dday + ' (' + ddayAge + ') 카드 준비됨, 1-tap 카드 만들기'
@@ -4103,7 +4228,7 @@
     const name = getName();
     const post = {
       id: nextLocalId('u'), cat: cat || 'talk', author: name + '맘', init: name.slice(0, 1), tone: 'sage',
-      meta: STAGES[getStage()].ageLine, text: String(text).slice(0, 400), at: Date.now(), likes: 0, comments: []
+      meta: ageLineText(getStage()), text: String(text).slice(0, 400), at: Date.now(), likes: 0, comments: []
     };
     list.push(post);
     lsSet(K.commPosts, JSON.stringify(list));
@@ -4121,14 +4246,92 @@
   /* =========================================================
      Child add / edit sheet
      ========================================================= */
+  function childModalAgeState(m) {
+    if (!m.birthDate) {
+      const st = STAGES[m.stage] || STAGES.newborn;
+      return { line: st.ageLine, preview: '생년월일을 넣으면 오늘 기준 생후 일수 · 개월이 자동으로 계산돼요 (지금은 ' + st.tab + ' 기준)', rec: null, days: null };
+    }
+    const d = daysSinceBirth(m.birthDate);
+    if (d == null) return { line: STAGES[m.stage].ageLine, preview: '날짜를 다시 확인해 주세요', rec: null, days: null };
+    if (d < 0) return { line: '출산까지 D-' + (-d), preview: '출생 예정일까지 D-' + (-d) + ' · 태어나면 생후 0일부터 시작해요', rec: 'newborn', days: d };
+    return { line: '생후 ' + d + '일 · ' + ageMonthsText(d), preview: '오늘 기준 생후 ' + d + '일 · ' + ageMonthsText(d), rec: stageFromAgeDays(d), days: d };
+  }
+  function stageKorean(id) { return id === 'solids' ? '이유식기' : (id === 'toddler' ? '유아기' : '신생아'); }
+  function updateChildModalLive() {
+    const m = childModal;
+    if (!m) return;
+    const age = childModalAgeState(m);
+    const p1 = $('#cfAgePreview'); if (p1) p1.textContent = age.preview;
+    const p2 = $('#cfProfileAge'); if (p2) p2.textContent = age.line;
+    const clearBtn = $('#cfBirthClear'); if (clearBtn) clearBtn.hidden = !m.birthDate;
+    const auto = $('#cfStageAuto'); if (auto) auto.hidden = !(age.rec && age.rec === m.stage);
+    $$('#childModal [data-act="cf-stage"]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.stage === m.stage));
+      b.classList.toggle('is-rec', !!(age.rec && b.dataset.stage === age.rec));
+    });
+    const hint = $('#cfStageHint');
+    if (hint) {
+      hint.textContent = age.rec
+        ? (age.rec === m.stage
+          ? '생년월일 기준 ' + stageKorean(age.rec) + ' 단계가 잘 맞아요 · 다른 단계 버튼을 누르면 언제든 바꿀 수 있어요.'
+          : '생년월일 기준으로는 ' + stageKorean(age.rec) + ' 단계가 맞아요 · 위 단계 버튼으로 언제든 직접 바꿀 수 있어요.')
+        : '생년월일을 넣으면 개월 수에 맞는 단계를 자동으로 골라 드려요 · 위 단계 버튼으로 언제든 직접 바꿀 수 있어요.';
+    }
+  }
+  function compressChildPhoto(file) {
+    return new Promise(function (resolve) {
+      if (!file || !file.type || file.type.indexOf('image/') !== 0) { resolve(''); return; }
+      const reader = new FileReader();
+      reader.onerror = function () { resolve(''); };
+      reader.onload = function () {
+        const img = new Image();
+        img.onerror = function () { resolve(''); };
+        img.onload = function () {
+          try {
+            const nw = img.naturalWidth || img.width || 1, nh = img.naturalHeight || img.height || 1;
+            const scale = Math.min(1, CHILD_PHOTO_MAX / Math.max(nw, nh));
+            const w = Math.max(1, Math.round(nw * scale)), h = Math.max(1, Math.round(nh * scale));
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.82));
+          } catch (e) { resolve(''); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function handleChildPhotoPick(file) {
+    if (!file || !childModal) return;
+    toast('아이 사진을 줄이는 중…');
+    compressChildPhoto(file).then(function (dataUrl) {
+      if (!childModal) return;
+      if (!dataUrl) { toast('사진을 불러오지 못했어요 · 다른 사진으로 다시 시도해 주세요'); return; }
+      childModal.photo = dataUrl;
+      renderChildModal();
+      toast('아이 사진을 200px 썸네일로 담았어요');
+    });
+  }
+  function handleChildBirthInput(val) {
+    if (!childModal) return;
+    childModal.birthDate = validYmdStr(val);
+    if (!childModal.stageTouched) {
+      const d = daysSinceBirth(childModal.birthDate);
+      if (d != null) childModal.stage = stageFromAgeDays(d);
+    }
+    updateChildModalLive();
+  }
   function openChildModal(mode, id) {
     if (mode === 'edit') {
       const c = getChildren().find(function (x) { return x.id === id; });
       if (!c) return;
-      childModal = { mode: 'edit', id: c.id, name: c.name, stage: c.stage, emoji: c.emoji, color: c.color, confirmDelete: false };
+      childModal = { mode: 'edit', id: c.id, name: c.name, stage: c.stage, emoji: c.emoji, color: c.color, birthDate: c.birthDate || '', gender: c.gender || '', feeding: c.feeding || '', photo: c.photo || '', confirmDelete: false, confirmReset: false, stageTouched: false };
     } else {
       const n = getChildren().length;
-      childModal = { mode: 'add', id: null, name: '', stage: 'newborn', emoji: CHILD_EMOJIS[n % CHILD_EMOJIS.length], color: CHILD_COLORS[n % CHILD_COLORS.length], confirmDelete: false };
+      childModal = { mode: 'add', id: null, name: '', stage: 'newborn', emoji: CHILD_EMOJIS[n % CHILD_EMOJIS.length], color: CHILD_COLORS[n % CHILD_COLORS.length], birthDate: '', gender: '', feeding: '', photo: '', confirmDelete: false, confirmReset: false, stageTouched: false };
     }
     renderChildModal();
     const modal = $('#childModal');
@@ -4147,26 +4350,61 @@
   function renderChildModal() {
     const m = childModal;
     if (!m) return;
-    $('#childModalTitle').textContent = m.mode === 'edit' ? '아이 정보' : '아이 추가';
+    $('#childModalTitle').textContent = m.mode === 'edit' ? '아이 설정' : '아이 추가';
     const stages = [
       { id: 'newborn', label: '신생아 · 42일' },
       { id: 'solids', label: '이유식기 · 6개월' },
       { id: 'toddler', label: '유아기 · 13개월' }
     ];
-    const canDelete = m.mode === 'edit' && m.id !== 'main' && getChildren().length > 1;
+    const total = getChildren().length;
+    const canDelete = m.mode === 'edit' && total > 1;
+    const onlyOne = m.mode === 'edit' && total <= 1;
+    const age = childModalAgeState(m);
+    const col = esc(m.color || '#5B6E58');
+    const avatarInner = m.photo ? '<img src="' + esc(m.photo) + '" alt="">' : esc(m.emoji || '🌙');
     const body = $('#childModalBody');
     body.innerHTML =
+      '<div class="cf-profile">' +
+          '<span class="cf-avatar' + (m.photo ? ' has-photo' : '') + '" id="cfAvatar" style="--cp-color:' + col + '" aria-hidden="true">' + avatarInner + '</span>' +
+          '<div class="cf-profile-txt">' +
+            '<b id="cfProfileName">' + esc(m.name.trim() || '새 아이') + '</b>' +
+            '<span id="cfProfileAge">' + esc(age.line) + '</span>' +
+          '</div>' +
+          '<div class="cf-photo-btns">' +
+            '<label class="btn btn-sm btn-soft cf-photo-btn" for="cfPhotoInput"><svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>' + (m.photo ? '사진 바꾸기' : '사진 올리기') + '</label>' +
+            '<input class="sr-only" id="cfPhotoInput" type="file" accept="image/*" aria-label="아이 사진 올리기">' +
+            (m.photo ? '<button type="button" class="btn btn-sm btn-ghost cf-photo-rm" data-act="cf-photo-remove">빼기</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '<p class="cf-hint">사진은 이 기기에만 200px 썸네일로 압축 저장돼요 · 사진 대신 아래 아이콘·컬러로도 꾸밀 수 있어요.</p>' +
       '<div class="cf-field"><label class="cf-label" for="cfName">이름</label>' +
-        '<input class="cf-input" id="cfName" type="text" maxlength="10" autocomplete="off" placeholder="예: 하랑이" value="' + esc(m.name) + '"></div>' +
-      '<div class="cf-field"><span class="cf-label">월령 단계</span>' +
+        '<input class="cf-input" id="cfName" type="text" maxlength="10" autocomplete="off" placeholder="예: 우리 서아, 뚜아" value="' + esc(m.name) + '"></div>' +
+      '<div class="cf-field"><label class="cf-label" for="cfBirth">생년월일 · 출생 예정일</label>' +
+        '<div class="cf-birth-row">' +
+          '<input class="cf-input" id="cfBirth" type="date" min="2000-01-01" max="2099-12-31" value="' + esc(m.birthDate) + '" aria-describedby="cfAgePreview">' +
+          '<button type="button" class="btn btn-sm btn-ghost" id="cfBirthClear" data-act="cf-birth-clear" aria-label="생년월일 비우기"' + (m.birthDate ? '' : ' hidden') + '>비우기</button>' +
+        '</div>' +
+        '<div class="cf-age-live" role="status"><span class="cf-age-dot" aria-hidden="true">🍼</span><span id="cfAgePreview">' + esc(age.preview) + '</span></div>' +
+        '<p class="cf-hint">태어난 날짜를 넣으면 <b>생후 일수 · 예방접종 · 검진 · 이유식 D-day · 성장컷 D+</b>가 실제 날짜에 맞춰 바로 바뀌어요. 아직 태어나지 않았다면 출생 예정일을 넣어 주세요.</p></div>' +
+      '<div class="cf-field"><span class="cf-label">월령 단계 <em class="cf-auto" id="cfStageAuto"' + (age.rec && age.rec === m.stage ? '' : ' hidden') + '>생년월일 자동 추천</em></span>' +
         '<div class="cf-chips" role="group" aria-label="월령 단계">' + stages.map(function (s) {
           return '<button type="button" class="cf-chip" data-act="cf-stage" data-stage="' + s.id + '" aria-pressed="' + (m.stage === s.id) + '">' + esc(s.label) + '</button>';
         }).join('') + '</div>' +
-        '<p class="cf-hint">단계마다 홈보드 순서·AI 코치·쇼핑·사운드 추천이 아이에게 맞게 바뀌어요.</p></div>' +
-      '<div class="cf-field"><span class="cf-label">대표 이모지</span>' +
-        '<div class="cf-emoji-row" role="group" aria-label="대표 이모지">' + CHILD_EMOJIS.map(function (em) {
-          return '<button type="button" class="cf-emoji" data-act="cf-emoji" data-emoji="' + em + '" aria-pressed="' + (m.emoji === em) + '" aria-label="' + em + '">' + em + '</button>';
+        '<p class="cf-hint" id="cfStageHint"></p></div>' +
+      '<div class="cf-field"><span class="cf-label">성별</span>' +
+        '<div class="cf-chips" role="group" aria-label="성별">' + CHILD_GENDERS.map(function (g) {
+          return '<button type="button" class="cf-chip" data-act="cf-gender" data-gender="' + g.id + '" aria-pressed="' + (m.gender === g.id) + '">' + esc(g.label) + '</button>';
         }).join('') + '</div></div>' +
+      '<div class="cf-field"><span class="cf-label">수유 방식</span>' +
+        '<div class="cf-chips" role="group" aria-label="수유 방식">' + CHILD_FEEDINGS.map(function (f) {
+          return '<button type="button" class="cf-chip" data-act="cf-feeding" data-feeding="' + f.id + '" aria-pressed="' + (m.feeding === f.id) + '">' + esc(f.label) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="cf-hint">모유·분유를 고르면 수유·수면 기록의 ⚙️ 버튼 맞춤에서 안 쓰는 버튼을 자동으로 맞춰 드려요 · 언제든 다시 바꿀 수 있어요.</p></div>' +
+      '<div class="cf-field"><span class="cf-label">대표 아이콘</span>' +
+        '<div class="cf-emoji-row" role="group" aria-label="대표 아이콘">' + CHILD_EMOJIS.map(function (em) {
+          return '<button type="button" class="cf-emoji" data-act="cf-emoji" data-emoji="' + em + '" aria-pressed="' + (!m.photo && m.emoji === em) + '" aria-label="' + em + ' 아이콘">' + em + '</button>';
+        }).join('') + '</div>' +
+        (m.photo ? '<p class="cf-hint">지금은 사진이 아이콘 대신 보여요 · 아이콘을 누르면 사진 대신 그 아이콘으로 바뀌어요.</p>' : '') + '</div>' +
       '<div class="cf-field"><span class="cf-label">대표 컬러</span>' +
         '<div class="cf-swatches" role="group" aria-label="대표 컬러">' + CHILD_COLORS.map(function (co) {
           return '<button type="button" class="cf-swatch" data-act="cf-color" data-color="' + co + '" style="--sw:' + co + '" aria-pressed="' + (m.color === co) + '" aria-label="대표 컬러 ' + co + '"></button>';
@@ -4175,7 +4413,11 @@
         (canDelete ? '<button type="button" class="btn btn-sm cf-danger" data-act="cf-delete">' + (m.confirmDelete ? '정말 지울까요?' : '이 아이 지우기') + '</button>' : '') +
         '<button type="button" class="btn btn-sm btn-ghost" data-act="cf-cancel">취소</button>' +
         '<button type="button" class="btn btn-sm btn-primary" data-act="cf-save">' + (m.mode === 'edit' ? '저장' : '추가하기') + '</button>' +
-      '</div>';
+      '</div>' +
+      (onlyOne ? '<p class="cf-hint cf-single-hint">아이가 한 명일 때는 지우지 않고 편집만 할 수 있어요 · 이름·생년월일·사진·아이콘은 자유롭게 바꿀 수 있어요.</p>' : '') +
+      (m.mode === 'edit' ? '<div class="cf-reset-row"><button type="button" class="cf-reset-btn' + (m.confirmReset ? ' is-armed' : '') + '" data-act="cf-reset-samples">' + (m.confirmReset ? '한 번 더 누르면 기본 샘플로 되돌려요' : '기본 샘플(하늘이·하랑이)로 되돌리기') + '</button></div>' : '') +
+      '';
+    updateChildModalLive();
   }
 
   /* =========================================================
@@ -4915,7 +5157,8 @@
 
   function buildFoodAction(stage, day, now) {
     if (stage === 'newborn') {
-      const left = STAGES.solids.days - STAGES.newborn.days;
+      const ageNow = Math.max(0, ageDaysFor(stage));
+      const left = Math.max(0, STAGES.solids.days - ageNow);
       const ready = READY_SIGNS.map(function (s) {
         const on = lsGet(ck(K.readyPrefix + s.id)) === '1';
         return '<li><button type="button" class="check-btn" data-act="ready-toggle" data-ready="' + s.id + '" aria-pressed="' + on + '">' +
@@ -4926,7 +5169,7 @@
       }).join('');
       return '<div class="wait-card">' +
           '<b class="wait-big">아직은 모유·분유만으로 충분해요</b>' +
-          '<p>이유식은 보통 만 4~6개월부터 시작해요. ' + esc(getName()) + '는 생후 42일, 약 <strong>' + left + '일</strong> 뒤예요.</p>' +
+          '<p>이유식은 보통 만 4~6개월부터 시작해요. ' + esc(getName()) + '는 ' + esc(ageDaysText(stage)) + (left > 0 ? ', 약 <strong>' + left + '일</strong> 뒤예요.' : ' — 지금이 이유식 시작 시기예요.') + '</p>' +
           '<div class="stage-track" aria-hidden="true"><span class="on"></span><span></span><span></span></div>' +
           '<div class="track-labels"><span>모유·분유</span><span>준비 신호</span><span>이유식 시작</span></div>' +
           '<button type="button" class="btn btn-primary btn-block" data-act="switch-solids">이유식기(6개월) 화면 미리 보기</button>' +
@@ -5613,11 +5856,12 @@
     toddler: '걸음마와 첫 단어가 쑥쑥 자라는 시기예요 · 오늘 바깥 산책 10분!'
   };
   function babyMomentHtml(stage) {
-    const days = STAGES[stage].days;
+    const ageNow = ageDaysFor(stage);
+    const days = Math.max(0, ageNow);
     return '<section class="moment-card" aria-label="지금 우리 아기 다정한 요약">' +
         '<span class="moment-sprout" aria-hidden="true">🌱</span>' +
         '<div class="moment-txt">' +
-          '<b>생후 ' + days + '일 지금 우리 아기는</b>' +
+          '<b>' + (ageNow < 0 ? '출산까지 D-' + (-ageNow) + ' · 기다리는 우리 아기는' : '생후 ' + days + '일 지금 우리 아기는') + '</b>' +
           '<p>' + esc(BABY_MOMENTS[stage] || BABY_MOMENTS.newborn) + '</p>' +
         '</div>' +
       '</section>';
@@ -5738,7 +5982,7 @@
     const s = checkupSummary(stage, now, isOral ? 'oral' : 'health');
     const name = getName();
     let lead;
-    if (s.due.length) lead = '지금 ' + esc(name) + '는 <strong>' + esc(STAGES[stage].ageLine) + '</strong> · <strong>' + esc(s.due[0].d.name) + '</strong> 대상 시기예요 (' + esc(s.due[0].d.period) + '). 검진 기한은 ' + esc(vaxFmtDate(ymd(s.due[0].endDate))) + '까지예요.';
+    if (s.due.length) lead = '지금 ' + esc(name) + '는 <strong>' + esc(ageLineText(stage)) + '</strong> · <strong>' + esc(s.due[0].d.name) + '</strong> 대상 시기예요 (' + esc(s.due[0].d.period) + '). 검진 기한은 ' + esc(vaxFmtDate(ymd(s.due[0].endDate))) + '까지예요.';
     else if (s.nextUp) lead = '다음 검진은 <strong>' + esc(s.nextUp.d.name) + '</strong> · ' + esc(s.nextUp.d.period) + ' · ' + esc(vaxFmtDay(s.nextUp.date)) + '부터예요 (D-' + s.nextUp.diff + ').';
     else lead = isOral ? '지금은 남은 구강검진 일정을 모두 마쳤어요.' : '지금은 남은 건강검진 일정을 모두 마쳤어요.';
     const headTitle = isOral ? '영유아 구강(치아)검진 준비' : '영유아 건강검진 준비';
@@ -6009,9 +6253,9 @@
     };
   }
 
-  function snsDDay(stage) { return 'D+' + STAGES[stage].days; }
-  function snsDays(stage) { return STAGES[stage].days; }
-  function snsAgeWord(stage) { return stage === 'solids' ? '생후 6개월' : (stage === 'toddler' ? '생후 13개월' : '생후 42일'); }
+  function snsDDay(stage) { return 'D+' + Math.max(0, ageDaysFor(stage)); }
+  function snsDays(stage) { return Math.max(0, ageDaysFor(stage)); }
+  function snsAgeWord(stage) { return ageWordText(ageDaysFor(stage)); }
 
   function snsPhotoFor(kind, stage) {
     const ups = getUploadedPhotos();
@@ -6139,7 +6383,7 @@
   function snsCardHtml(stage, day, now, st) {
     const name = getName();
     const dday = snsDDay(stage);
-    const badge = st.dday ? '<span class="sns-dday">' + esc(dday) + ' · ' + esc(ageMonthsText(STAGES[stage].days)) + '</span>' : '';
+    const badge = st.dday ? '<span class="sns-dday">' + esc(dday) + ' · ' + esc(ageMonthsText(Math.max(0, ageDaysFor(stage)))) + '</span>' : '';
     const mark = st.mark ? '<span class="sns-mark"><svg class="ic" aria-hidden="true"><use href="#i-daisy"></use></svg>' + esc(name) + ' 홈보드</span>' : '';
     let inner = '';
     if (st.tpl === 'growth') {
@@ -6433,7 +6677,7 @@
     const rec = soundRecForStage(stage);
     const recTrack = sfxTrackById(rec.trackId) || SFX_TRACKS[0];
     return '<div class="ai-card">' +
-        '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>' + esc(getName() + ' · ' + STAGES[stage].ageTag + ' 수면 사운드') + '</b></div>' +
+        '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>' + esc(getName() + ' · ' + ageTagFor(stage) + ' 수면 사운드') + '</b></div>' +
         '<p>' + esc(rec.text) + '</p>' +
         '<button type="button" class="btn btn-sm btn-primary btn-block" data-act="sfx-pick" data-track="' + rec.trackId + '" style="margin-top:4px">' +
           '<svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg>' + esc(recTrack.title) + ' 바로 듣기</button>' +
@@ -6502,7 +6746,7 @@
           '<label class="sr-only" for="cmDraft">새 글 내용</label>' +
           '<textarea id="cmDraft" maxlength="400" placeholder="오늘 ' + esc(getName()) + ' 이야기를 나눠 주세요. (최대 400자)">' + esc(commDraft) + '</textarea>' +
           '<div class="cm-composer-foot">' +
-            '<span>' + esc(me + ' · ' + STAGES[stage].ageLine) + '</span>' +
+            '<span>' + esc(me + ' · ' + ageLineText(stage)) + '</span>' +
             '<span style="display:inline-flex;gap:6px">' +
               '<button type="button" class="btn btn-sm btn-ghost" data-act="cm-cancel">취소</button>' +
               '<button type="button" class="btn btn-sm btn-primary" data-act="cm-submit">등록</button>' +
@@ -6529,7 +6773,7 @@
     const mine = commSavedPosts().length;
     return '<div class="ai-card">' +
         '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>오늘의 엄마 커뮤니티</b></div>' +
-        '<p>오늘 <strong>' + esc(getName() + '맘') + '</strong>처럼 ' + esc(STAGES[stage].ageLine) + ' 전후 엄마들이 모여 이야기하고 있어요. 지금 <strong>' + all.length + '개</strong>의 이야기가 올라와 있고, 인기 주제는 <strong>#수면루틴</strong>과 <strong>#이유식</strong>이에요.</p>' +
+        '<p>오늘 <strong>' + esc(getName() + '맘') + '</strong>처럼 ' + esc(ageLineText(stage)) + ' 전후 엄마들이 모여 이야기하고 있어요. 지금 <strong>' + all.length + '개</strong>의 이야기가 올라와 있고, 인기 주제는 <strong>#수면루틴</strong>과 <strong>#이유식</strong>이에요.</p>' +
         '<p>짧게라도 오늘 하루를 남겨 두면 한 달 뒤의 나에게 큰 위로가 돼요.' + (mine ? ' 내가 쓴 글 ' + mine + '개가 보드에 남아 있어요.' : '') + '</p>' +
       '</div>' +
       '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg><span>서로의 육아 속도를 존중하는 말투로 나눠요. 광고·공구 글은 꼭 “공구·제휴”라고 표시해 주세요.</span></div>';
@@ -6878,7 +7122,6 @@
     const day = computeDay(stage, now);
     const w = openWidget;
     const meta = WIDGETS[w];
-    const st = STAGES[stage];
 
     $('#panel').dataset.widget = w;
     syncPaneFocusUI();
@@ -6895,7 +7138,7 @@
     $('#paneHint').textContent = hintText;
     const aiTitleEl = $('#aiTitleText');
     if (aiTitleEl) aiTitleEl.textContent = w === 'sns' ? 'AI SNS 코치' : (w === 'sound' ? '수면 사운드 코치' : (w === 'community' ? '커뮤니티 가이드' : 'AI 코치'));
-    $('#aiStageTag').textContent = w === 'sns' ? '캡션 · 수익화 연결' : (w === 'community' ? 'MZ맘 커뮤니티' : st.ageTag);
+    $('#aiStageTag').textContent = w === 'sns' ? '캡션 · 수익화 연결' : (w === 'community' ? 'MZ맘 커뮤니티' : ageTagFor(stage));
 
     renderPanelSwitch(w, stage);
 
@@ -7652,6 +7895,8 @@
     $('#childBar').addEventListener('click', function (e) {
       const add = e.target.closest('#childAddBtn');
       if (add) { openChildModal('add'); return; }
+      const edit = e.target.closest('[data-child-edit]');
+      if (edit) { openChildModal('edit', edit.dataset.childEdit); return; }
       const pill = e.target.closest('.child-pill');
       if (!pill) return;
       const id = pill.dataset.child;
@@ -7666,16 +7911,34 @@
       const act = el.dataset.act;
       if (act === 'cf-stage') {
         childModal.stage = el.dataset.stage;
+        childModal.stageTouched = true;
         renderChildModal();
         refocusModal('[data-act="cf-stage"][data-stage="' + el.dataset.stage + '"]');
+      } else if (act === 'cf-gender') {
+        childModal.gender = validGender(el.dataset.gender);
+        renderChildModal();
+        refocusModal('[data-act="cf-gender"][data-gender="' + childModal.gender + '"]');
+      } else if (act === 'cf-feeding') {
+        childModal.feeding = validFeeding(el.dataset.feeding);
+        renderChildModal();
+        refocusModal('[data-act="cf-feeding"][data-feeding="' + childModal.feeding + '"]');
       } else if (act === 'cf-emoji') {
         childModal.emoji = el.dataset.emoji;
+        childModal.photo = '';
         renderChildModal();
         refocusModal('[data-act="cf-emoji"][data-emoji="' + el.dataset.emoji + '"]');
       } else if (act === 'cf-color') {
         childModal.color = el.dataset.color;
         renderChildModal();
         refocusModal('[data-act="cf-color"][data-color="' + el.dataset.color + '"]');
+      } else if (act === 'cf-photo-remove') {
+        childModal.photo = '';
+        renderChildModal();
+        refocusModal('#cfPhotoInput');
+      } else if (act === 'cf-birth-clear') {
+        childModal.birthDate = '';
+        renderChildModal();
+        refocusModal('#cfBirth');
       } else if (act === 'cf-cancel') {
         closeChildModal();
       } else if (act === 'cf-delete') {
@@ -7683,39 +7946,81 @@
           childModal.confirmDelete = true;
           renderChildModal();
           refocusModal('[data-act="cf-delete"]');
-        } else if (deleteChild(childModal.id)) {
+        } else {
+          const editId = childModal.id;
+          const removed = getChildren().find(function (c) { return c.id === editId; });
+          if (deleteChild(editId)) {
+            closeChildModal();
+            activeQ = null; shopCat = null; photoFilter = 'all'; teaserOpen = false;
+            resetCheckState(); commOpenPost = null; commCmtDraft = '';
+            renderHeader();
+            renderBoard();
+            if (openWidget) renderPanel({ resetScroll: true });
+            updateStatus();
+            toast((removed ? removed.name : '아이') + '를 목록에서 지웠어요 · ' + getChildren().length + '명 남았어요');
+          }
+        }
+      } else if (act === 'cf-reset-samples') {
+        if (!childModal.confirmReset) {
+          childModal.confirmReset = true;
+          renderChildModal();
+          refocusModal('[data-act="cf-reset-samples"]');
+        } else {
+          resetSampleChildren();
           closeChildModal();
+          activeQ = null; shopCat = null; photoFilter = 'all'; teaserOpen = false;
+          resetCheckState(); commOpenPost = null; commCmtDraft = '';
           renderHeader();
           renderBoard();
           if (openWidget) renderPanel({ resetScroll: true });
-          toast('아이를 목록에서 지웠어요');
+          updateStatus();
+          toast('기본 샘플(하늘이 · 하랑이)로 되돌렸어요');
         }
       } else if (act === 'cf-save') {
         const inp = $('#cfName');
         const name = ((inp && inp.value) || childModal.name || '').trim().slice(0, 10);
         if (!name) { toast('아이 이름을 적어 주세요'); if (inp) inp.focus(); return; }
-        const data = { name: name, stage: childModal.stage, emoji: childModal.emoji, color: childModal.color };
+        const data = { name: name, stage: childModal.stage, emoji: childModal.emoji, color: childModal.color, birthDate: childModal.birthDate || '', gender: childModal.gender, feeding: childModal.feeding, photo: childModal.photo || '' };
         if (childModal.mode === 'add') {
           const c = addChild(data);
+          applyFeedingFit(c.id, data.feeding);
           setActiveChild(c.id);
           closeChildModal();
           activeQ = null; shopCat = null; photoFilter = 'all'; teaserOpen = false;
+          resetCheckState(); commOpenPost = null; commCmtDraft = '';
           renderHeader();
           renderBoard();
           if (openWidget) renderPanel({ resetScroll: true });
-          toast(c.name + ' 추가! · ' + STAGES[c.stage].ageLine + ' 홈보드가 열렸어요');
+          updateStatus();
+          toast(c.name + ' 추가! · ' + childAgeLine(c) + ' 홈보드가 열렸어요');
         } else {
-          updateChild(childModal.id, data);
+          const editId = childModal.id;
+          updateChild(editId, data);
+          applyFeedingFit(editId, data.feeding);
           closeChildModal();
           renderHeader();
           renderBoard();
           if (openWidget) renderPanel();
-          toast('아이 정보를 저장했어요 · ' + name);
+          updateStatus();
+          const saved = getChildren().find(function (c) { return c.id === editId; });
+          toast('아이 설정을 저장했어요 · ' + name + ' (' + childAgeLine(saved) + ')');
         }
       }
     });
     $('#childModal').addEventListener('input', function (e) {
-      if (e.target && e.target.id === 'cfName' && childModal) childModal.name = e.target.value;
+      if (!childModal || !e.target) return;
+      if (e.target.id === 'cfName') {
+        childModal.name = e.target.value;
+        const pn = $('#cfProfileName');
+        if (pn) pn.textContent = e.target.value.trim() || '새 아이';
+      } else if (e.target.id === 'cfBirth') {
+        handleChildBirthInput(e.target.value);
+      }
+    });
+    $('#childModal').addEventListener('change', function (e) {
+      if (!childModal || !e.target) return;
+      if (e.target.id === 'cfPhotoInput') handleChildPhotoPick(e.target.files && e.target.files[0]);
+      else if (e.target.id === 'cfBirth') handleChildBirthInput(e.target.value);
     });
     $('#childModal').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target && e.target.id === 'cfName') {
