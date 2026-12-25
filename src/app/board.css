@@ -4228,3 +4228,261 @@ html, body { overscroll-behavior: none; }
   .fh-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* =========================================================================
+   v15 · 🕒 오늘 24시간 일과표 · 📅 최근 7일 리듬 · ⏱ 실시간 타이머 · 🔁 1탭 복사
+   ========================================================================= */
+:root {
+  --tl-formula: #6FA8DC;
+  --tl-breast: #E68AA6;
+  --tl-pump: #DDB04C;
+  --tl-sleep: #8B84D7;
+  --tl-pee: #79C4A1;
+  --tl-poop: #B58A5A;
+  --tl-meal: #E39A5F;
+  --tl-med: #D96B4B;
+}
+:root[data-mode="dark"] {
+  --tl-formula: #8FBCE0;
+  --tl-breast: #EFA5BC;
+  --tl-pump: #E9C46A;
+  --tl-sleep: #ABA4EE;
+  --tl-pee: #8FD6B4;
+  --tl-poop: #C9A278;
+  --tl-meal: #F0AB72;
+  --tl-med: #F08A6C;
+}
+:root[data-night="on"] {
+  --tl-formula: #C8A56E;
+  --tl-breast: #E2A578;
+  --tl-pump: #D9B36C;
+  --tl-sleep: #B3A48A;
+  --tl-pee: #A9B98C;
+  --tl-poop: #C49B6E;
+  --tl-meal: #E0A066;
+  --tl-med: #E38E66;
+}
+
+/* ---------- ⏱ 실시간 타이머 카드 ---------- */
+.ft-card {
+  margin: 0 0 12px; padding: 12px 12px 11px; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--canvas);
+}
+.ft-card.is-running { border-color: var(--sage); background: var(--sage-soft); }
+.ft-card.is-running.is-sleep { border-color: var(--peach); background: var(--peach-soft); }
+.ft-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ft-head b {
+  flex: 0 0 auto; font-family: var(--font-round); font-weight: 400; font-size: 16px;
+  letter-spacing: 0; color: var(--ink); white-space: nowrap;
+}
+.ft-head span { min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); text-align: right; line-height: 1.35; }
+.ft-start-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ft-start {
+  min-height: 56px; padding: 5px 3px; border-radius: 16px;
+  border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  font-family: var(--font-round); font-weight: 400; font-size: 13.5px; letter-spacing: 0; line-height: 1.2;
+  white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.ft-start .ft-ico { font-size: 18px; line-height: 1.1; }
+.ft-start .ft-txt small { font-size: 11.5px; font-weight: 700; color: var(--ink-2); letter-spacing: -.02em; }
+.ft-start.is-sleep { border-color: var(--line-2); background: var(--stone); }
+.ft-start:active { transform: scale(.97); background: var(--stone-2); }
+.ft-clock {
+  text-align: center; padding: 2px 0 9px;
+  font-family: var(--font-round); font-weight: 400; font-size: 46px; line-height: 1.05;
+  letter-spacing: 0; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.ft-card.is-running .ft-clock { color: var(--sage-ink); }
+.ft-card.is-running.is-sleep .ft-clock { color: var(--peach-ink); }
+.ft-run-row { display: flex; gap: 8px; }
+.ft-run-row .btn { min-height: 50px; font-weight: 800; }
+.ft-done { flex: 1 1 auto; }
+.ft-cancel { flex: 0 0 auto; padding: 0 18px; }
+
+/* ---------- 🔁 직전 기록 그대로 1탭 복사 ---------- */
+.copy-last-btn {
+  width: 100%; display: flex; align-items: center; gap: 8px; min-height: 52px;
+  margin: 0 0 12px; padding: 8px 11px; border-radius: 18px;
+  border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink);
+  text-align: left; -webkit-tap-highlight-color: transparent;
+}
+.copy-last-btn .ic { width: 19px; height: 19px; color: var(--peach); }
+.copy-last-btn .cl-txt { flex: 1 1 auto; min-width: 0; font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--ink-2); word-break: keep-all; overflow-wrap: anywhere; }
+.copy-last-btn .cl-txt b { font-weight: 800; color: var(--ink); }
+.copy-last-btn .cl-tag {
+  flex: 0 0 auto; padding: 3px 8px; border-radius: 999px;
+  background: var(--peach-soft); color: var(--peach-ink); font-size: 11px; font-weight: 800; white-space: nowrap;
+}
+.copy-last-btn:active { background: var(--stone); transform: scale(.99); }
+
+/* ---------- 🕒 오늘 24시간 일과표 ---------- */
+.day-tl-card {
+  margin: 0 0 10px; padding: 12px 12px 10px; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--canvas);
+}
+.day-tl-head, .wr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.day-tl-head b, .wr-head b { font-family: var(--font-round); font-weight: 400; font-size: 16px; letter-spacing: 0; color: var(--ink); white-space: nowrap; }
+.day-tl-head span, .wr-head span { min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); text-align: right; }
+.day-tl-track {
+  position: relative; height: 50px; margin: 4px 1px 0; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); overflow: hidden;
+}
+.tl-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); z-index: 0; }
+.tl-ev {
+  position: absolute; z-index: 2; height: 11px; border: 0; padding: 0; border-radius: 999px;
+  background: var(--tl-formula); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.tl-ev.is-dot { width: 11px; transform: translateX(-50%); border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.tl-ev::after { content: ''; position: absolute; inset: -6px -4px; }
+.tl-ev.is-on { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 3; }
+.tl-ev:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tl-ev.cat-formula, .tl-dot.cat-formula { background: var(--tl-formula); }
+.tl-dot.cat-diaper { background: var(--tl-pee); }
+.tl-ev.cat-breast, .tl-dot.cat-breast { background: var(--tl-breast); }
+.tl-ev.cat-pump, .tl-dot.cat-pump { background: var(--tl-pump); }
+.tl-ev.cat-sleep, .tl-dot.cat-sleep { background: var(--tl-sleep); }
+.tl-ev.cat-pee, .tl-dot.cat-pee { background: var(--tl-pee); }
+.tl-ev.cat-poop, .tl-dot.cat-poop { background: var(--tl-poop); }
+.tl-ev.cat-meal, .tl-dot.cat-meal { background: var(--tl-meal); }
+.tl-ev.cat-med, .tl-dot.cat-med { background: var(--tl-med); }
+.tl-ev.cat-sleep { opacity: .92; }
+.tl-now {
+  position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -.75px;
+  background: var(--peach); opacity: .8; z-index: 1; pointer-events: none;
+}
+.tl-now::before { content: ''; position: absolute; top: 0; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--peach); }
+.tl-ticks { display: flex; justify-content: space-between; margin: 3px 2px 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-tl-legend { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 6px; }
+.tl-lg { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.tl-lg b { font-weight: 800; color: var(--ink); }
+.tl-lg.is-zero { opacity: .42; }
+.tl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.tl-detail {
+  min-height: 34px; display: flex; align-items: center; gap: 6px; padding: 7px 10px;
+  border-radius: 12px; border: 1px dashed var(--line-2); background: var(--surface);
+  font-size: 12px; line-height: 1.45; font-weight: 600; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere;
+}
+.tl-detail.has-sel { border-style: solid; background: var(--stone); color: var(--ink-2); }
+.tl-detail .tl-dot { width: 9px; height: 9px; }
+.tl-detail b { font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tl-detail em { font-style: normal; font-size: 11px; color: var(--muted); }
+
+/* ---------- 📅 최근 7일 리듬 ---------- */
+.wr-card {
+  margin: 0 0 12px; padding: 12px 12px 10px; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--canvas);
+}
+.wr-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
+.wr-day {
+  min-height: 64px; padding: 3px 0 2px; border: 0; border-radius: 12px; background: transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
+  color: var(--muted); font-family: var(--font-round); font-weight: 400; font-size: 11.5px; letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.wr-day.is-on { background: var(--stone); }
+.wr-day.is-today { color: var(--ink); }
+.wr-day.is-today .wr-wd { font-weight: 800; }
+.wr-bars { flex: 1 1 auto; height: 42px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding-bottom: 2px; }
+.wr-bar { display: block; width: 8px; min-height: 0; border-radius: 4px 4px 2px 2px; }
+.wr-bar.is-ml { background: var(--tl-formula); }
+.wr-bar.is-sleep { background: var(--tl-sleep); }
+.wr-wd { display: block; line-height: 1.2; white-space: nowrap; }
+.wr-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 3px 2px 0; font-size: 11px; font-weight: 700; color: var(--muted); }
+.wr-key { display: inline-block; width: 8px; height: 8px; margin-right: 3px; border-radius: 2px; }
+.wr-key.is-ml { background: var(--tl-formula); }
+.wr-key.is-sleep { background: var(--tl-sleep); }
+.wr-detail {
+  margin-top: 5px; padding: 6px 9px; border-radius: 10px; background: var(--surface);
+  font-size: 12px; font-weight: 700; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 홈 수유·수면 타일 진행 중 타이머 배지 ---------- */
+.widget.objet .w-timer-line {
+  position: relative; z-index: 2; align-self: flex-start; display: inline-flex; align-items: center; gap: 3px;
+  max-width: 100%; margin-top: 2px; padding: 2px 8px; border-radius: 999px;
+  background: var(--mat-accent, var(--peach)); color: var(--mat-bg, var(--canvas));
+  font-family: var(--font-round); font-weight: 400; font-size: 11px; line-height: 1.35; letter-spacing: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+}
+.widget.objet .w-timer-line[hidden] { display: none; }
+.widget.objet.is-hero .w-timer-line { font-size: 12px; padding: 2px 9px; margin-top: 3px; }
+
+/* ---------- 다크 / 새벽 모드에서 새 카드 보정 ---------- */
+:root[data-mode="dark"] .ft-start .ft-txt small { color: var(--ink-2); }
+:root[data-night="on"] .ft-start .ft-txt small { color: var(--ink-2); }
+:root[data-mode="dark"] .tl-detail,
+:root[data-night="on"] .tl-detail { background: var(--surface); }
+:root[data-mode="dark"] .tl-detail.has-sel,
+:root[data-night="on"] .tl-detail.has-sel { background: var(--stone); }
+
+@media (max-width: 359px) {
+  .ft-start { font-size: 12.5px; }
+  .ft-start .ft-txt small { font-size: 10.5px; }
+  .ft-clock { font-size: 42px; }
+  .wr-day { font-size: 10.5px; }
+  .wr-bar { width: 7px; }
+  .day-tl-head b, .wr-head b { font-size: 15px; }
+}
+
+/* ---------- 다크 / 새벽 모드: 밝은 고정 배경·글자 대비 보정 ---------- */
+:root[data-mode="dark"] .yday-pill,
+:root[data-night="on"] .yday-pill {
+  background: var(--surface); border-color: var(--line-2); box-shadow: none;
+}
+:root[data-mode="dark"] .yday-tag,
+:root[data-night="on"] .yday-tag {
+  background: var(--stone); border-color: var(--line-2); color: var(--sage-ink);
+}
+:root[data-mode="dark"] .yday-em.is-up,
+:root[data-night="on"] .yday-em.is-up { color: var(--ok-ink); }
+:root[data-mode="dark"] .yday-em.is-down,
+:root[data-night="on"] .yday-em.is-down { color: var(--peach-ink); }
+:root[data-mode="dark"] .last-chip.is-diaper,
+:root[data-night="on"] .last-chip.is-diaper {
+  background: var(--stone); color: var(--ink-2); border-color: var(--line-2);
+}
+:root[data-night="on"] .sw-pill { background: var(--surface); }
+:root[data-night="on"] .sw-pill.is-active { background: var(--canvas); border-color: var(--canvas); color: var(--ink); }
+:root[data-mode="dark"] .moment-card,
+:root[data-night="on"] .moment-card {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--stone) 100%);
+  border-color: var(--line-2); box-shadow: none;
+}
+:root[data-mode="dark"] .moment-sprout,
+:root[data-night="on"] .moment-sprout { background: var(--stone-2); box-shadow: none; }
+:root[data-mode="dark"] .moment-txt b,
+:root[data-night="on"] .moment-txt b { color: var(--sage-ink); }
+:root[data-mode="dark"] .dev-item.is-stamped,
+:root[data-night="on"] .dev-item.is-stamped { background: rgba(163, 184, 156, .16); }
+:root[data-mode="dark"] .widget.objet.is-hero .w-ring::before,
+:root[data-night="on"] .widget.objet.is-hero .w-ring::before {
+  background: radial-gradient(circle at 34% 28%, var(--stone-2) 0%, var(--stone) 58%, var(--surface) 100%);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .3), 0 1px 0 rgba(255, 255, 255, .06);
+}
+:root[data-mode="dark"] .w-badge { filter: brightness(.8) saturate(.86); }
+:root[data-mode="dark"] .widget.objet:not(.is-hero):not(.mat-obsidian) {
+  --mat-fg: var(--ink);
+  --mat-mut: var(--ink-2);
+  border-color: var(--line-2);
+  background:
+    radial-gradient(92% 82% at 88% -8%, var(--tone-glow) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(158deg, var(--tile-tint) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, var(--surface) 0%, var(--stone) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    inset 0 -14px 22px -22px var(--mat-shade),
+    0 12px 26px -20px rgba(0, 0, 0, .7),
+    0 3px 8px -5px rgba(0, 0, 0, .4);
+}
+:root[data-mode="dark"] .widget.objet:not(.is-hero) .w-pill {
+  background: var(--stone-2); border-color: var(--line-2); color: var(--mat-fg);
+  box-shadow: none;
+}
+:root[data-mode="dark"] .widget.objet .w-med-badge { background: var(--stone); border-color: var(--line-2); color: var(--mat-fg); box-shadow: none; }
+:root[data-night="on"] .widget.objet .w-med-badge { background: var(--stone); border-color: var(--line-2); color: var(--mat-fg); box-shadow: none; }
+:root[data-night="on"] .widget.objet.is-hero .w-med-badge { background: rgba(243, 217, 181, .12); border-color: rgba(243, 217, 181, .22); }
+:root[data-mode="dark"] .look-save,
+:root[data-night="on"] .look-save { background: var(--stone); color: var(--ink); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .7); }
+:root[data-mode="dark"] .look-save.is-on,
+:root[data-night="on"] .look-save.is-on { background: var(--peach); color: var(--on-peach); }
