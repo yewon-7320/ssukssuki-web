@@ -50,6 +50,7 @@
     medClass: 'bh_med_class',
     medDosePrefix: 'bh_med_dose_',
     foodPrefix: 'bh_food_',
+    mealPrefix: 'bh_meal_',
     allergyPrefix: 'bh_allergy_',
     readyPrefix: 'bh_ready_',
     photoPrefix: 'bh_photo_',
@@ -1155,8 +1156,10 @@
       return s;
     }
     if (cat === 'food') {
-      const done = FOODS.filter(function (f) { return isFoodDone(f.id); }).length;
-      return '오늘 이유식 3끼 중 ' + done + '끼를 완료했어요.';
+      const todayMeals = foodMealsToday(now);
+      if (!todayMeals.length) return '오늘 이유식 기록은 아직 없어요.';
+      const tot = foodTotalText(todayMeals);
+      return '오늘 이유식 ' + todayMeals.length + '회' + (tot ? ' · 총 ' + tot : '') + (todayMeals[0] ? ' · 최근 ' + todayMeals[0].name : '') + '를 기록했어요.';
     }
     return '';
   }
@@ -1283,7 +1286,9 @@
     if (cloud && cloud.askCoach) {
       const temp = getLastTemp(now);
       const v = vaxSummary(stage, now);
-      const foodDone = FOODS.filter(function (f) { return isFoodDone(f.id); }).length;
+      const todayFoodMeals = foodMealsToday(now);
+      const foodDone = todayFoodMeals.length;
+      const foodDoneText = foodTotalText(todayFoodMeals);
       const medAt = Number(lsGet(ck(K.medAt))) || 0;
       const ctx = {
         question: q,
@@ -1292,7 +1297,7 @@
           totalMl: day.totalMl, breastCount: day.breastCount, sleepMin: day.sleepMin, sleeping: day.sleeping,
           pee: day.pee, poop: day.poop, diaperTotal: day.diaperTotal,
           lastMilkAgoMin: day.lastMilk != null ? Math.max(0, Math.round((now - day.lastMilk) / 60000)) : null,
-          foodDone: foodDone, foodTotal: FOODS.length,
+          foodDone: foodDone, foodTotal: 3, foodDoneText: foodDoneText, foodNames: todayFoodMeals.slice(0, 5).map(function (m) { return m.name; }),
           medAgoMin: medAt ? Math.max(0, Math.round((now - medAt) / 60000)) : null
         },
         temp: hasTempReading(temp) ? { value: temp.value, at: temp.at } : {},
@@ -1941,9 +1946,11 @@
   }
   function resetFoodFor(id) {
     clearChildKeys(id, function (k) {
-      return k.indexOf(K.foodPrefix) === 0 || k.indexOf(K.allergyPrefix) === 0 || k.indexOf(K.readyPrefix) === 0;
+      return k.indexOf(K.foodPrefix) === 0 || k.indexOf(K.mealPrefix) === 0 ||
+        k.indexOf(K.allergyPrefix) === 0 || k.indexOf(K.readyPrefix) === 0;
     });
     setResetFlag('food', true, id);
+    if (id === activeChildId()) { foodDraft = null; foodHistFilter = 'all'; foodHistIng = ''; foodRecipeStage = ''; }
   }
   function resetVaccineFor(id) {
     VAX_DOSES.forEach(function (d) { removeKeyIfPresent(ck(K.vaxPrefix + d.id, id)); });
@@ -1993,6 +2000,7 @@
   function setActiveChild(id) {
     if (!getChildren().some(function (c) { return c.id === id; })) return;
     lsSet(K.activeChild, id);
+    foodDraft = null; foodHistFilter = 'all'; foodHistIng = ''; foodRecipeStage = '';
   }
   function nextLocalId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function addChild(data) {
@@ -3613,14 +3621,18 @@
       };
     }
     if (key === 'food') {
-      if (stage !== 'newborn') {
-        const done = FOODS.filter(function (f) { return isFoodDone(f.id); }).length;
-        const next = FOODS.find(function (f) { return !isFoodDone(f.id); });
+      const allMeals = foodMeals();
+      const todayMeals = foodMealsToday(now);
+      const lastMeal = allMeals[0] || null;
+      const totTxt = foodTotalText(todayMeals);
+      if (todayMeals.length > 0 || stage !== 'newborn') {
+        const cnt = todayMeals.length;
         return {
-          big: done + '/3', unit: '끼', icon: 'ci-food',
-          ring: isHero ? { pct: Math.round(done / 3 * 100), icon: 'ci-food' } : null,
-          pill: next ? '다음 · ' + next.name : '오늘 모두 완료',
-          aria: '오늘 이유식 ' + done + '끼 완료' + (next ? ', 다음 ' + next.name : ', 모두 완료')
+          big: String(cnt), unit: '회', icon: 'ci-food',
+          ring: isHero ? { pct: Math.min(100, Math.round(cnt / 3 * 100)), icon: 'ci-food' } : null,
+          pill: lastMeal ? '최근 · ' + foodTrimName(lastMeal.name, 9) : '오늘 이유식',
+          age: lastMeal ? '최근 · ' + foodTrimName(lastMeal.name, 10) : '오늘 기록 전',
+          aria: '오늘 이유식 ' + cnt + '회' + (totTxt ? ', 총 ' + totTxt : '') + (lastMeal ? ', 최근 ' + lastMeal.name : '')
         };
       }
       const left = Math.max(0, STAGES.solids.days - ageDaysFor(stage));
@@ -5294,67 +5306,352 @@
       '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>혈변이나 희고 회색 변, 24시간 동안 소변이 없으면 바로 소아과에 보여 주세요.</span></div>';
   }
 
-  /* ---------- Food action ---------- */
-  function allergyItemHtml(f) {
-    const a = getAllergy(f.id);
-    let cls = '', head = '', body = '';
-    if (a.status === 'pass') {
-      cls = ' is-pass';
-      head = '<div class="allergy-head"><b>' + esc(f.short) + '</b><span>3일 완료 · 통과</span></div>';
-    } else if (a.status === 'testing') {
-      cls = ' is-testing';
-      head = '<div class="allergy-head"><b>' + esc(f.short) + '</b><span>' + a.days + '/3일 완료 · 다음 ' + Math.min(a.days + 1, 3) + '일차</span></div>';
-      body = '<div class="allergy-actions">' +
-        '<button type="button" class="btn btn-sm btn-soft" data-act="allergy-ok" data-food="' + f.id + '">오늘도 이상 없음</button>' +
-        '<button type="button" class="btn btn-sm btn-ghost" data-act="allergy-react" data-food="' + f.id + '">발진·설사</button>' +
-        '</div>';
-    } else if (a.status === 'react') {
-      cls = ' is-react';
-      head = '<div class="allergy-head"><b>' + esc(f.short) + '</b><span>발진·설사 기록됨</span></div>';
-      body = '<p class="allergy-warn">지금은 이 재료를 멈추고 소아과에 상담하세요. 사진을 찍어 두면 진료에 도움이 돼요.</p>' +
-        '<div class="allergy-actions"><button type="button" class="btn btn-sm btn-ghost" data-act="allergy-reset" data-food="' + f.id + '">기록 지우기</button></div>';
-    } else {
-      head = '<div class="allergy-head"><b>' + esc(f.short) + '</b><span>시작 전</span></div>';
-      body = '<div class="allergy-actions"><button type="button" class="btn btn-sm btn-soft" data-act="allergy-start" data-food="' + f.id + '">오늘부터 테스트 시작</button></div>';
+  /* ---------- Food action · 🥣 이유식 v2 ----------
+     수기 기록(bh_meal_<id>) · 먹은 메뉴 히스토리 · 먹어본 재료/알레르기 보드 · 단계별 추천 메뉴 & 초간단 레시피
+     bh_meal_ 값은 { id, type:'meal', at, slot, name, amount, unit, portion, ingredients[], reaction, memo } JSON.
+     가족 공간에는 care_logs(category 'food', payload.type 'meal')로 동기화됩니다. */
+  const FOOD_SLOTS = [
+    { id: 'breakfast', label: '아침', emoji: '🌅' },
+    { id: 'lunch', label: '점심', emoji: '☀️' },
+    { id: 'dinner', label: '저녁', emoji: '🌙' },
+    { id: 'snack', label: '간식', emoji: '🍎' }
+  ];
+  const FOOD_PORTIONS = [
+    { id: 'full', label: '완식', emoji: '🙌' },
+    { id: 'half', label: '반식', emoji: '🤏' },
+    { id: 'little', label: '조금', emoji: '🥄' }
+  ];
+  const FOOD_REACTIONS = [
+    { id: 'good', label: '잘 먹음', short: '잘 먹음', emoji: '😊', cls: 'is-good' },
+    { id: 'refuse', label: '거부', short: '거부', emoji: '😣', cls: 'is-refuse' },
+    { id: 'caution', label: '알레르기·발진 주의', short: '알레르기·발진 주의', emoji: '⚠️', cls: 'is-caution' }
+  ];
+  const FOOD_COMMON_ING = ['쌀', '소고기', '닭고기', '애호박', '당근', '브로콜리', '고구마', '감자', '두부', '달걀노른자', '달걀', '사과', '바나나', '오트밀', '배', '시금치', '양배추', '생선살', '완두콩', '우유', '치즈'];
+
+  /* 단계별 추천 메뉴 — 초기 4~6개월 / 중기 7~8개월 / 후기 9~11개월 / 완료기 12개월+ / 유아식 13개월+ */
+  const FOOD_STAGES = [
+    { id: 'early', label: '초기', months: '4~6개월', note: '10배죽에서 시작해 곱게 갈아 숟가락에 적응해요', items: [
+      { name: '쌀미음 10배죽', ing: ['쌀'], steps: ['쌀 10g을 30분 불려 물 100ml와 함께 10~15분 끓여요.', '체에 거르거나 곱게 갈아 체온 정도로 식혀요.'], tip: '첫 이유식은 오전에 1~2숟갈부터 · 남긴 건 버리고 새로 만들어요.' },
+      { name: '소고기 미음', ing: ['쌀', '소고기'], steps: ['소고기 안심 한 조각을 푹 삶아 곱게 갈아요.', '쌀미음에 소고기 1숟갈을 넣어 한 번 더 끓여요.'], tip: '철분 보충은 소고기부터 · 3일 동안 같은 양으로 반응을 살펴요.' },
+      { name: '애호박 미음', ing: ['애호박', '쌀'], steps: ['애호박 껍질과 씨를 빼고 푹 쪄요.', '곱게 갈아 쌀미음 2숟갈에 섞어요.'], tip: '처음엔 1숟갈부터 · 3일 규칙으로 알레르기 반응을 봐요.' },
+      { name: '브로콜리 퓨레', ing: ['브로콜리'], steps: ['브로콜리 송이 부분만 데쳐 곱게 갈아요.', '쌀미음이나 모유에 섞어 미온으로 줘요.'], tip: '먹은 뒤 초록빛 변이 나와도 대부분 괜찮아요.' },
+      { name: '고구마 퓨레', ing: ['고구마'], steps: ['고구마를 푹 삶아 껍질을 벗겨요.', '체에 곱게 내려 따뜻한 물로 농도를 맞춰요.'], tip: '자연 단맛으로 잘 먹어요 · 변비에 도움이 돼요.' },
+      { name: '사과 퓨레', ing: ['사과'], steps: ['사과 껍질과 씨를 빼고 약불에 익혀요.', '곱게 갈아 20g을 간식으로 줘요.'], tip: '생사과는 7개월 이후 · 초기엔 꼭 익혀서 줘요.' }
+    ] },
+    { id: 'mid', label: '중기', months: '7~8개월', note: '7배죽 · 으깬 2~3mm 입자와 토핑으로 넓혀요', items: [
+      { name: '소고기 애호박죽', ing: ['쌀', '소고기', '애호박'], steps: ['쌀 15g에 물 100ml를 넣어 7배죽을 끓여요.', '소고기와 애호박을 2mm로 다져 마지막 5분 함께 끓여요.'], tip: '고기와 채소를 따로 익혀 토핑으로 올려도 좋아요.' },
+      { name: '닭고기 두부죽', ing: ['쌀', '닭고기', '두부'], steps: ['닭 안심을 푹 삶아 식힌 뒤 잘게 찢어요.', '으깬 두부를 넣고 7배죽에 2분간 끓여요.'], tip: '닭은 기름과 힘줄을 빼고 · 두부는 끓는 물에 데쳐 폼알데하이드를 줄여요.' },
+      { name: '고구마 브로콜리죽', ing: ['쌀', '고구마', '브로콜리'], steps: ['고구마와 브로콜리를 푹 삶아 으깨요.', '쌀과 함께 끓여 2~3mm 입자가 느껴지게 으깨요.'], tip: '씹는 연습을 시작하는 시기 · 입자를 천천히 굵게 해요.' },
+      { name: '달걀 노른자죽', ing: ['쌀', '달걀노른자'], steps: ['완숙 노른자를 체에 내려요.', '죽에 1/2개씩 넣어 3일 동안 반응을 살펴요.'], tip: '노른자를 먼저 · 흰자는 돌 전후로 천천히 시도해요.' },
+      { name: '바나나 오트밀', ing: ['바나나', '오트밀'], steps: ['오트밀을 물에 불려 10분 끓여요.', '으깬 바나나를 섞어 따뜻할 때 줘요.'], tip: '아침·간식으로 좋아요 · 바나나 씨와 껍질은 빼요.' },
+      { name: '완두콩 감자죽', ing: ['쌀', '감자', '완두콩'], steps: ['감자와 완두콩을 푹 삶아 껍질을 벗겨요.', '체에 내린 뒤 7배죽에 섞어요.'], tip: '완두콩 껍질은 질겨요 · 체에 한 번 걸러 주세요.' }
+    ] },
+    { id: 'late', label: '후기', months: '9~11개월', note: '5배죽 · 5mm 입자와 손으로 집어 먹는 핑거푸드', items: [
+      { name: '연두부 소고기 진죽', ing: ['쌀', '소고기', '연두부'], steps: ['쌀 20g에 물 100ml를 넣어 5배죽을 끓여요.', '다진 소고기를 기름 없이 볶아 넣고, 연두부는 마지막에 으깨 넣어요.'], tip: '고기를 볶아 넣으면 감칠맛이 나요 · 약불로 타지 않게 저어요.' },
+      { name: '닭고기 채소 진밥', ing: ['쌀', '닭고기', '당근', '애호박'], steps: ['당근과 애호박을 5mm로 썰어 푹 삶아요.', '진밥에 잘게 찢은 닭고기와 채소를 섞어 한입 크기로 줘요.'], tip: '스스로 집어 먹는 연습 · 식판에 한입 크기로 올려 줘요.' },
+      { name: '생선살 미역죽', ing: ['쌀', '생선살', '미역'], steps: ['흰살생선을 쪄서 가시를 꼼꼼히 빼고 부숴요.', '불린 미역을 다져 5배죽에 함께 끓여요.'], tip: '대구·동태 같은 흰살생선부터 · 3일 동안 반응을 봐요.' },
+      { name: '소고기 단호박 진밥', ing: ['쌀', '소고기', '단호박'], steps: ['단호박을 쪄서 5mm로 깍둑썰어요.', '진밥에 다진 소고기와 단호박을 섞어요.'], tip: '단호박 단맛이 고기 거부를 줄여 줘요.' },
+      { name: '두부 달걀 흰자 진밥', ing: ['쌀', '두부', '달걀흰자'], steps: ['달걀 흰자를 완전히 익혀 잘게 부숴요.', '으깬 두부와 함께 진밥에 섞어요.'], tip: '흰자는 소량부터 3일 동안 · 알레르기 반응을 살펴요.' },
+      { name: '치즈 핑거푸드', ing: ['쌀', '당근', '치즈'], steps: ['당근을 손가락 크기로 썰어 쪄요.', '진밥을 한입 크기로 빚어 저염 치즈를 곁들여요.'], tip: '질식 예방을 위해 항상 한입 크기로 · 아기용 저염 치즈를 써요.' }
+    ] },
+    { id: 'done', label: '완료기', months: '12개월+', note: '진밥 · 간은 아주 약하게, 스스로 먹는 힘을 키워요', items: [
+      { name: '소고기 무국 진밥', ing: ['쌀', '소고기', '무'], steps: ['무를 얇게 썰어 다시마육수로 국물을 내요.', '다진 소고기를 익혀 진밥에 국물과 함께 말아 줘요.'], tip: '국물 간은 아주 약하게 · 소금 대신 다시마육수로 감칠맛을 내요.' },
+      { name: '계란말이 곁들인 진밥', ing: ['달걀', '당근', '쌀'], steps: ['달걀에 다진 당근을 섞어 약불로 얇게 부쳐요.', '손가락 크기로 썰어 진밥과 함께 내요.'], tip: '달걀은 완전히 익혀요 · 식용유는 최소로만 둘러요.' },
+      { name: '고등어 무조림 진밥', ing: ['생선살', '무', '쌀'], steps: ['고등어 살은 가시를 꼼꼼히 빼고 잘게 부숴요.', '무를 푹 익혀 같이 졸인 뒤 진밥과 내요.'], tip: '간장 대신 국물로만 간해요 · 생선은 가시를 꼭 확인해요.' },
+      { name: '닭가슴살 야채밥', ing: ['쌀', '닭고기', '브로콜리', '당근'], steps: ['닭가슴살과 채소를 잘게 다져 볶아요.', '진밥에 섞어 한입 크기로 주세요.'], tip: '숟가락과 포크를 함께 주면 스스로 먹는 즐거움이 커져요.' },
+      { name: '두부 버섯 진밥', ing: ['쌀', '두부', '버섯'], steps: ['버섯을 얇게 다져 푹 익혀요.', '으깬 두부와 함께 진밥에 섞어요.'], tip: '버섯은 잘게 다져요 · 씹기 쉬운 표고버섯부터.' },
+      { name: '우유 오트밀 푸딩', ing: ['우유', '오트밀'], steps: ['우유 100ml에 불린 오트밀을 넣고 약불에서 저어요.', '걸쭉해지면 식혀서 간식으로 줘요.'], tip: '우유는 12개월 이후 · 소량부터 반응을 살펴요.' }
+    ] },
+    { id: 'toddler', label: '유아식', months: '13개월+', note: '어른 밥보다 무르게 · 간은 어른의 1/4로', items: [
+      { name: '소고기 애호박 볶음밥', ing: ['쌀', '소고기', '애호박', '당근'], steps: ['소고기와 채소를 잘게 다져 볶아요.', '무른 밥을 넣고 간은 아주 약하게 해요.'], tip: '간은 어른의 1/4로 · 소금 대신 육수로 간을 맞춰요.' },
+      { name: '미니 닭고기 완자', ing: ['닭고기', '당근', '두부'], steps: ['닭고기·두부·당근을 곱게 다져 반죽해요.', '기름 없이 팬에 약불로 앞뒤로 익혀요.'], tip: '한입 크기로 빚어요 · 입에 넣고 씹는 연습에 좋아요.' },
+      { name: '달걀 토마토 볶음밥', ing: ['달걀', '토마토', '쌀'], steps: ['토마토 껍질과 씨를 빼고 다져 익혀요.', '달걀과 무른 밥을 넣어 고루 섞어요.'], tip: '토마토는 푹 익히면 산도가 줄어요.' },
+      { name: '고구마 치즈 미니전', ing: ['고구마', '치즈', '달걀'], steps: ['고구마를 쪄서 으깨요.', '달걀과 치즈를 섞어 약불에 얇게 부쳐요.'], tip: '손으로 집어 먹는 간식 · 기름 없이 부쳐요.' },
+      { name: '연두부 된장국밥', ing: ['두부', '쌀', '애호박'], steps: ['된장을 아주 조금 넣어 무르게 끓여요.', '밥을 말아 미온으로 식혀요.'], tip: '된장·간장은 아주 소량 · 국물보다 건더기 위주로 줘요.' },
+      { name: '닭고기 야채 우동', ing: ['닭고기', '우동', '당근'], steps: ['우동 면을 2cm로 잘라요.', '닭고기와 채소를 넣고 국물과 함께 끓여요.'], tip: '면은 꼭 잘라 질식 예방 · 국물은 싱겁게.' }
+    ] }
+  ];
+
+  let foodDraft = null;         // 수기 기록 폼 초안 (편집 중이면 editId)
+  let foodHistFilter = 'all';   // all | today | 7d
+  let foodHistIng = '';         // 재료 칩 필터
+  let foodRecipeStage = '';     // '' 이면 월령에 맞는 단계 자동 선택
+
+  function foodSlotForHour(h) {
+    if (h >= 5 && h < 11) return 'breakfast';
+    if (h >= 11 && h < 16) return 'lunch';
+    if (h >= 16 && h < 21) return 'dinner';
+    return 'snack';
+  }
+  function foodSlotLabel(id) { const s = FOOD_SLOTS.find(function (x) { return x.id === id; }); return s ? s.label : '식사'; }
+  function foodSlotEmoji(id) { const s = FOOD_SLOTS.find(function (x) { return x.id === id; }); return s ? s.emoji : '🍽️'; }
+  function foodPortionLabel(id) { const p = FOOD_PORTIONS.find(function (x) { return x.id === id; }); return p ? p.label : ''; }
+  function foodReactionMeta(id) { return FOOD_REACTIONS.find(function (x) { return x.id === id; }) || null; }
+
+  function foodDraftState() {
+    if (!foodDraft) {
+      const d = new Date();
+      foodDraft = {
+        name: '', amount: '', unit: 'g', portion: '', slot: foodSlotForHour(d.getHours()),
+        time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()),
+        ingredients: [], reaction: '', memo: '', ingCustom: '', editId: ''
+      };
     }
-    return '<li class="allergy-item' + cls + '">' + head + body + '</li>';
+    return foodDraft;
   }
 
-  /* ---------- 단계별 이유식 레시피 (초기·중기·후기·완료기) ---------- */
-  const FOOD_RECIPES = [
-    { id: 'early', label: '초기', months: '4~6개월', items: [
-      ['쌀미음 10배죽', '쌀 10g + 물 100ml · 10~15분 끓여 체에 거르거나 곱게 갈아요.'],
-      ['애호박 미음', '애호박을 푹 삶아 간 것 1숟갈 + 쌀미음 2숟갈.'],
-      ['사과 퓨레', '껍질 벗긴 사과를 삶아 곱게 갈아 20g 간식으로.'] ] },
-    { id: 'mid', label: '중기', months: '7~8개월', items: [
-      ['쌀 7배죽 + 닭고기', '쌀 15g + 물 100ml · 닭고기 푹 삶아 으깨 토핑으로 올려요.'],
-      ['고구마 · 브로콜리', '부드럽게 으깬 2mm 입자로 · 새 재료는 3일 간격.'],
-      ['소고기 미음', '철분 보충 · 푹 삶아 곱게 갈아 쌀미음에 섞어요.'] ] },
-    { id: 'late', label: '후기', months: '9~11개월', items: [
-      ['쌀 5배죽 + 연두부', '5mm 입자 · 한입 크기로 으깨 씹는 연습을 시작해요.'],
-      ['생선 살', '가시를 제거하고 잘게 부숴 쌀죽에 섞어요.'],
-      ['달걀 노른자', '완숙 후 잘게 부숴 3일 간격으로 반응을 살펴요.'] ] },
-    { id: 'done', label: '완료기', months: '12개월~', items: [
-      ['진밥 + 국', '어른 밥보다 무르게 · 간은 아주 약하게 맞춰요.'],
-      ['핑거푸드', '한입 크기로 잘라 스스로 집어 먹는 연습을 해요.'],
-      ['우유 · 달걀 흰자', '소량부터 천천히 반응을 살피며 늘려요.'] ] }
-  ];
-  let foodRecipeTab = 'early';
-  function foodRecipeHtml() {
-    const tab = FOOD_RECIPES.some(function (r) { return r.id === foodRecipeTab; }) ? foodRecipeTab : 'early';
-    const cur = FOOD_RECIPES.find(function (r) { return r.id === tab; });
-    return '<h3 class="sect-title">단계별 이유식 레시피 <span>초기 · 중기 · 후기 · 완료기</span></h3>' +
-      '<div class="filter-row food-recipe-tabs" role="group" aria-label="이유식 단계 선택">' +
-      FOOD_RECIPES.map(function (r) {
-        return '<button type="button" class="filter-chip" data-act="food-recipe" data-step="' + r.id + '" aria-pressed="' + (r.id === tab) + '">' + esc(r.label) + ' <small>' + esc(r.months) + '</small></button>';
-      }).join('') + '</div>' +
-      '<div class="recipe-list">' +
-      cur.items.map(function (it, i) {
-        return '<div class="recipe"><span class="r-step">' + (i + 1) + '</span><div><b>' + esc(it[0]) + '</b><span>' + esc(it[1]) + '</span></div></div>';
-      }).join('') + '</div>';
+  /* 이 아이의 이유식 기록 전체 — 최신순 */
+  function foodMeals() {
+    const cid = activeChildId();
+    const out = [];
+    lsKeys().forEach(function (k) {
+      if (k.indexOf(K.mealPrefix) !== 0 || !keyInChildScope(k, cid)) return;
+      const raw = lsGet(k);
+      if (!raw) return;
+      try {
+        const o = JSON.parse(raw);
+        if (o && o.type === 'meal' && o.id && typeof o.at === 'number' && o.name) out.push(o);
+      } catch (e) { /* ignore */ }
+    });
+    out.sort(function (a, b) { return b.at - a.at; });
+    return out;
+  }
+  function foodMealsToday(now) {
+    const t0 = startOfToday(now);
+    return foodMeals().filter(function (m) { return m.at >= t0 && m.at < t0 + 86400000; });
+  }
+  function foodTotals(meals) {
+    let g = 0, ml = 0;
+    meals.forEach(function (m) {
+      const n = Number(m.amount);
+      if (!isFinite(n) || n <= 0) return;
+      if (m.unit === 'ml') ml += n; else g += n;
+    });
+    return { g: g, ml: ml };
+  }
+  function foodTotalText(meals) {
+    const t = foodTotals(meals);
+    const parts = [];
+    if (t.g > 0) parts.push(Math.round(t.g) + 'g');
+    if (t.ml > 0) parts.push(Math.round(t.ml) + 'ml');
+    return parts.join(' · ');
+  }
+  function foodTrimName(name, n) {
+    const s = String(name || '');
+    return s.length > n ? s.slice(0, n) + '…' : s;
+  }
+  /* 기록된 메뉴의 재료를 자동 집계 — 주의(알레르기·발진)가 있으면 먼저 */
+  function foodIngredientStats(meals) {
+    const map = {};
+    meals.forEach(function (m) {
+      const ings = Array.isArray(m.ingredients) ? m.ingredients : [];
+      ings.forEach(function (rawName) {
+        const name = String(rawName || '').trim();
+        if (!name) return;
+        if (!map[name]) map[name] = { name: name, count: 0, firstAt: m.at, lastAt: m.at, caution: false };
+        const st = map[name];
+        st.count += 1;
+        if (m.at < st.firstAt) st.firstAt = m.at;
+        if (m.at > st.lastAt) st.lastAt = m.at;
+        if (m.reaction === 'caution') st.caution = true;
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return (b.caution ? 1 : 0) - (a.caution ? 1 : 0) || b.count - a.count || a.firstAt - b.firstAt; });
+  }
+  function foodDayLabel(ts, now) {
+    const t0 = startOfToday(now), d0 = startOfToday(ts);
+    const diff = Math.round((t0 - d0) / 86400000);
+    const d = new Date(ts);
+    const wd = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+    let prefix = '';
+    if (diff === 0) prefix = '오늘 · ';
+    else if (diff === 1) prefix = '어제 · ';
+    else if (d.getFullYear() !== new Date(now).getFullYear()) prefix = d.getFullYear() + '년 ';
+    return prefix + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + wd + ')';
+  }
+  function foodAutoRecipeStage(stage) {
+    const m = ageMonthsFromDays(Math.max(0, ageDaysFor(stage)));
+    if (m < 7) return 'early';
+    if (m <= 8) return 'mid';
+    if (m <= 11) return 'late';
+    if (m === 12) return 'done';
+    return 'toddler';
+  }
+
+  function foodFormHtml() {
+    const d = foodDraftState();
+    const editing = !!d.editId;
+    const slotChips = FOOD_SLOTS.map(function (s) {
+      return '<button type="button" class="ff-chip" data-act="food-slot" data-slot="' + s.id + '" aria-pressed="' + (d.slot === s.id) + '">' + s.emoji + ' ' + esc(s.label) + '</button>';
+    }).join('');
+    const portionChips = FOOD_PORTIONS.map(function (p) {
+      return '<button type="button" class="ff-chip ff-portion" data-act="food-portion" data-portion="' + p.id + '" aria-pressed="' + (d.portion === p.id) + '">' + p.emoji + ' ' + esc(p.label) + '</button>';
+    }).join('');
+    const reactionChips = FOOD_REACTIONS.map(function (r) {
+      return '<button type="button" class="ff-chip ff-reaction" data-act="food-reaction" data-reaction="' + r.id + '" aria-pressed="' + (d.reaction === r.id) + '">' + r.emoji + ' ' + esc(r.label) + '</button>';
+    }).join('');
+    const ingPool = FOOD_COMMON_ING.concat(d.ingredients.filter(function (x) { return FOOD_COMMON_ING.indexOf(x) < 0; }));
+    const ingChips = ingPool.map(function (name) {
+      const on = d.ingredients.indexOf(name) >= 0;
+      return '<button type="button" class="ff-chip ff-ing" data-act="food-ing" data-ing="' + esc(name) + '" aria-pressed="' + on + '">' + esc(name) + '</button>';
+    }).join('');
+    return '<div class="ff-card' + (editing ? ' is-edit' : '') + '" id="foodForm">' +
+        '<div class="ff-head"><b>' + (editing ? '✏️ 기록 수정 중' : '✏️ 이유식 수기 기록') + '</b><span>' + (editing ? '고친 뒤 수정 저장을 눌러요' : '오늘 만든 메뉴를 직접 적어요') + '</span></div>' +
+        '<label class="ff-field" for="foodName"><span class="ff-label">메뉴명</span>' +
+          '<input class="ff-input" id="foodName" data-food-field="name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="예: 소고기 애호박죽" value="' + esc(d.name) + '" aria-label="이유식 메뉴명">' +
+        '</label>' +
+        '<div class="ff-field"><span class="ff-label">섭취량 <small>숫자로 적고 완식·반식·조금을 눌러요</small></span>' +
+          '<div class="ff-amount-row">' +
+            '<input class="ff-input ff-num" id="foodAmount" data-food-field="amount" type="number" inputmode="decimal" min="0" max="500" step="5" placeholder="0" value="' + esc(d.amount) + '" aria-label="섭취량 숫자">' +
+            '<span class="ff-unit" role="group" aria-label="섭취량 단위">' +
+              '<button type="button" data-act="food-unit" data-unit="g" aria-pressed="' + (d.unit !== 'ml') + '">g</button>' +
+              '<button type="button" data-act="food-unit" data-unit="ml" aria-pressed="' + (d.unit === 'ml') + '">ml</button>' +
+            '</span>' +
+            portionChips +
+          '</div>' +
+        '</div>' +
+        '<div class="ff-field"><span class="ff-label">식사 구분 · 시각</span>' +
+          '<div class="ff-row">' + slotChips +
+            '<input class="ff-input ff-time" id="foodTime" data-food-field="time" type="time" value="' + esc(d.time) + '" aria-label="식사 시각">' +
+          '</div>' +
+        '</div>' +
+        '<div class="ff-field"><span class="ff-label">재료 태그 <small>눌러서 담아요 · 여러 개 선택</small></span>' +
+          '<div class="ff-chips">' + ingChips + '</div>' +
+          '<div class="ff-row ff-ing-add">' +
+            '<input class="ff-input" id="foodIngCustom" data-food-field="ingCustom" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="직접 재료 추가 (예: 병아리콩)" value="' + esc(d.ingCustom) + '" aria-label="직접 재료 추가">' +
+            '<button type="button" class="btn btn-sm btn-soft ff-ing-btn" data-act="food-ing-add">추가</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ff-field"><span class="ff-label">아기 반응 · 한 줄 메모</span>' +
+          '<div class="ff-chips">' + reactionChips + '</div>' +
+          '<input class="ff-input" id="foodMemo" data-food-field="memo" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="한 줄 메모 (예: 애호박 처음 먹어봄)" value="' + esc(d.memo) + '" aria-label="이유식 한 줄 메모">' +
+        '</div>' +
+        '<div class="ff-actions">' +
+          (editing ? '<button type="button" class="btn btn-soft ff-cancel" data-act="food-edit-cancel">취소</button>' : '') +
+          '<button type="button" class="btn btn-primary ff-save" data-act="food-save">' + (editing ? '수정 저장' : '오늘 기록 저장') + '</button>' +
+        '</div>' +
+        '<p class="ff-hint">저장하면 가족 공간에도 함께 동기화되고, 재료는 먹어본 재료 보드에 자동으로 쌓여요.</p>' +
+      '</div>';
+  }
+
+  function foodMealItemHtml(m) {
+    const slot = foodSlotLabel(m.slot);
+    const slotEmoji = foodSlotEmoji(m.slot);
+    const amtN = Number(m.amount);
+    const amtTxt = (m.amount != null && m.amount !== '' && isFinite(amtN) && amtN > 0) ? (amtN + (m.unit === 'ml' ? 'ml' : 'g')) : '';
+    const portion = foodPortionLabel(m.portion);
+    const r = foodReactionMeta(m.reaction);
+    const ings = Array.isArray(m.ingredients) ? m.ingredients : [];
+    return '<li class="fh-item">' +
+        '<div class="fh-top">' +
+          '<span class="fh-slot">' + slotEmoji + ' ' + esc(slot) + '</span>' +
+          '<b class="fh-name">' + esc(m.name) + '</b>' +
+          (amtTxt ? '<span class="fh-amt">' + esc(amtTxt) + '</span>' : '') +
+        '</div>' +
+        '<div class="fh-meta">' +
+          '<span class="fh-time">' + fmtTime(m.at) + '</span>' +
+          (portion ? '<span class="fh-badge is-portion">' + esc(portion) + '</span>' : '') +
+          (r ? '<span class="fh-badge ' + r.cls + '">' + r.emoji + ' ' + esc(r.short) + '</span>' : '') +
+        '</div>' +
+        (ings.length ? '<div class="fh-ings">' + ings.map(function (x) { return '<span class="fh-ing">' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+        (m.memo ? '<p class="fh-memo">📝 ' + esc(m.memo) + '</p>' : '') +
+        '<div class="fh-actions">' +
+          '<button type="button" class="fh-act" data-act="food-edit" data-meal="' + esc(m.id) + '"><svg class="ic" aria-hidden="true"><use href="#i-pencil"></use></svg>수정</button>' +
+          '<button type="button" class="fh-act is-del" data-act="food-del" data-meal="' + esc(m.id) + '"><svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>삭제</button>' +
+        '</div>' +
+      '</li>';
+  }
+
+  function foodHistoryHtml(meals, now) {
+    const filters = [{ id: 'all', label: '전체' }, { id: 'today', label: '오늘' }, { id: '7d', label: '최근 7일' }].map(function (f) {
+      return '<button type="button" class="filter-chip" data-act="food-hist-filter" data-filter="' + f.id + '" aria-pressed="' + (foodHistFilter === f.id) + '">' + f.label + '</button>';
+    }).join('');
+    let list = meals.slice();
+    const t0 = startOfToday(now);
+    if (foodHistFilter === 'today') list = list.filter(function (m) { return m.at >= t0 && m.at < t0 + 86400000; });
+    else if (foodHistFilter === '7d') list = list.filter(function (m) { return m.at >= t0 - 6 * 86400000; });
+    if (foodHistIng) list = list.filter(function (m) { return Array.isArray(m.ingredients) && m.ingredients.indexOf(foodHistIng) >= 0; });
+    const dayKeys = [];
+    list.forEach(function (m) { const k = ymd(m.at); if (dayKeys.indexOf(k) < 0) dayKeys.push(k); });
+    const groups = dayKeys.map(function (k) {
+      const items = list.filter(function (m) { return ymd(m.at) === k; });
+      const totTxt = foodTotalText(items);
+      return '<div class="fh-group">' +
+          '<div class="fh-day"><b>' + esc(foodDayLabel(items[0].at, now)) + '</b><span>' + items.length + '회' + (totTxt ? ' · ' + esc(totTxt) : '') + '</span></div>' +
+          '<ul class="fh-list">' + items.map(foodMealItemHtml).join('') + '</ul>' +
+        '</div>';
+    }).join('');
+    return '<div id="foodHistory">' +
+        '<h3 class="sect-title">먹은 메뉴 히스토리 <span>총 ' + list.length + '개 · 최신순</span></h3>' +
+        '<div class="fh-filters" role="group" aria-label="히스토리 날짜 필터">' + filters +
+          (foodHistIng ? '<button type="button" class="fh-active-ing" data-act="food-ing-filter-clear" data-ing="' + esc(foodHistIng) + '">‘' + esc(foodHistIng) + '’ 메뉴만 ✕</button>' : '') +
+        '</div>' +
+        (list.length ? groups : '<p class="empty">' + (meals.length ? '조건에 맞는 이유식 기록이 없어요.' : '아직 저장한 이유식 기록이 없어요. 위 수기 기록에 오늘 만든 메뉴를 적어 보세요!') + '</p>') +
+      '</div>';
+  }
+
+  function foodIngBoardHtml(meals) {
+    const stats = foodIngredientStats(meals);
+    const cautionN = stats.filter(function (x) { return x.caution; }).length;
+    const chips = stats.map(function (st) {
+      const on = foodHistIng === st.name;
+      return '<button type="button" class="fb-chip ' + (st.caution ? 'is-caution' : 'is-safe') + '" data-act="food-ing-filter" data-ing="' + esc(st.name) + '" aria-pressed="' + on + '" aria-label="' + esc(st.name) + ' ' + (st.caution ? '주의' : '안전') + ', ' + st.count + '회">' +
+          esc(st.name) +
+          '<span class="fb-st">' + (st.caution ? '⚠️ 주의' : '✅ 안전') + '</span>' +
+          '<em>' + st.count + '회</em>' +
+        '</button>';
+    }).join('');
+    return '<div id="foodIngBoard">' +
+        '<h3 class="sect-title">먹어본 재료 · 알레르기 체크 <span>' + stats.length + '가지' + (cautionN ? ' · 주의 ' + cautionN : '') + '</span></h3>' +
+        '<div class="fb-card">' +
+          (stats.length
+            ? '<div class="fb-chips">' + chips + '</div>'
+            : '<p class="empty">이유식을 기록하면 재료가 자동으로 모여요. 처음 먹는 재료는 3일 동안 같은 양으로 살펴봐요.</p>') +
+          '<p class="fb-tip"><span aria-hidden="true">🌱</span><span><b>새 재료 3일 규칙</b> — 처음 먹는 재료는 하루 1~2숟갈부터, 3일 동안 같은 양으로 먹여 보고 발진·구토·설사를 살펴요. 이상이 있으면 바로 멈추고 사진을 남겨 소아과에 상담하세요. 기록에서 <b>⚠️ 알레르기·발진 주의</b>를 고른 메뉴의 재료는 <b>주의</b>로 표시되고, 재료를 누르면 그 재료가 든 메뉴만 모아 볼 수 있어요.</span></p>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function foodRecipeStageHtml(stage) {
+    const auto = foodAutoRecipeStage(stage);
+    const autoStage = FOOD_STAGES.find(function (s) { return s.id === auto; }) || FOOD_STAGES[0];
+    const tab = FOOD_STAGES.some(function (s) { return s.id === foodRecipeStage; }) ? foodRecipeStage : auto;
+    const cur = FOOD_STAGES.find(function (s) { return s.id === tab; }) || FOOD_STAGES[0];
+    const tabs = FOOD_STAGES.map(function (s) {
+      return '<button type="button" class="fr-tab" data-act="food-recipe" data-step="' + s.id + '" aria-pressed="' + (s.id === tab) + '">' + esc(s.label) + ' <small>' + esc(s.months) + '</small></button>';
+    }).join('');
+    const cards = cur.items.map(function (it, i) {
+      return '<article class="fr-card">' +
+          '<div class="fr-head"><b class="fr-name">' + esc(it.name) + '</b></div>' +
+          '<div class="fr-ings">' + it.ing.map(function (x) { return '<span class="fr-ing">' + esc(x) + '</span>'; }).join('') + '</div>' +
+          '<ol class="fr-steps">' + it.steps.map(function (s2, si) { return '<li><span>' + (si + 1) + '</span><em>' + esc(s2) + '</em></li>'; }).join('') + '</ol>' +
+          '<p class="fr-tip">💡 ' + esc(it.tip) + '</p>' +
+          '<button type="button" class="btn btn-primary btn-sm fr-add" data-act="food-use" data-step="' + cur.id + '" data-idx="' + i + '">+ 오늘 기록에 넣기</button>' +
+        '</article>';
+    }).join('');
+    return '<div id="foodRecipes">' +
+        '<h3 class="sect-title">단계별 추천 메뉴 · 초간단 레시피 <span>' + cur.items.length + '가지</span></h3>' +
+        '<div class="fr-tabs" role="group" aria-label="이유식 단계 선택">' + tabs + '</div>' +
+        '<p class="fr-stage-note"><b>' + esc(cur.label) + ' ' + esc(cur.months) + '</b>' +
+          (tab === auto ? ' · 지금 ' + esc(getName()) + ' 월령에 맞춘 단계예요' : ' · 지금 월령 추천은 ' + esc(autoStage.label) + ' 단계예요') +
+          ' — ' + esc(cur.note) + '</p>' +
+        '<div class="fr-list">' + cards + '</div>' +
+      '</div>';
   }
 
   function buildFoodAction(stage, day, now) {
+    const meals = foodMeals();
+    const today = foodMealsToday(now);
+    const stats = foodIngredientStats(meals);
+    const cautionN = stats.filter(function (x) { return x.caution; }).length;
+    const totTxt = foodTotalText(today);
+    const statHtml = '<div class="stat-row food-stats">' +
+        '<div class="stat"><b>' + today.length + '<small>회</small></b><span>오늘 이유식</span></div>' +
+        '<div class="stat"><b' + (totTxt.length > 5 ? ' class="is-sm"' : '') + '>' + esc(totTxt || '—') + '</b><span>총 섭취량</span></div>' +
+        '<div class="stat"><b>' + stats.length + '<small>가지</small></b><span>먹어본 재료' + (cautionN ? ' ⚠️' + cautionN : '') + '</span></div>' +
+      '</div>';
+    let newbornHtml = '';
     if (stage === 'newborn') {
       const ageNow = Math.max(0, ageDaysFor(stage));
       const left = Math.max(0, STAGES.solids.days - ageNow);
@@ -5366,55 +5663,44 @@
           '<span class="check-state">' + (on ? '확인!' : '체크') + '</span>' +
           '</button></li>';
       }).join('');
-      return '<div class="wait-card">' +
-          '<b class="wait-big">아직은 모유·분유만으로 충분해요</b>' +
-          '<p>이유식은 보통 만 4~6개월부터 시작해요. ' + esc(getName()) + '는 ' + esc(ageDaysText(stage)) + (left > 0 ? ', 약 <strong>' + left + '일</strong> 뒤예요.' : ' — 지금이 이유식 시작 시기예요.') + '</p>' +
-          '<div class="stage-track" aria-hidden="true"><span class="on"></span><span></span><span></span></div>' +
-          '<div class="track-labels"><span>모유·분유</span><span>준비 신호</span><span>이유식 시작</span></div>' +
+      newbornHtml = '<div class="wait-card">' +
+          '<b class="wait-big">이유식은 아직 준비 단계예요</b>' +
+          '<p>' + esc(getName()) + '는 ' + esc(ageDaysText(stage)) + (left > 0 ? ', 이유식 시작까지 약 <strong>' + left + '일</strong> 남았어요.' : ' — 지금이 이유식 시작 시기예요.') + ' 위 수기 기록과 추천 메뉴는 미리 적어 두고 연습해 보세요.</p>' +
           '<button type="button" class="btn btn-primary btn-block" data-act="switch-solids">이유식기(6개월) 화면 미리 보기</button>' +
         '</div>' +
         '<h3 class="sect-title">시작 준비 신호 <span>눌러서 체크</span></h3>' +
         '<ul class="check-list">' + ready + '</ul>';
     }
-    const done = FOODS.filter(function (f) { return isFoodDone(f.id); }).length;
-    const checks = FOODS.map(function (f) {
-      const on = isFoodDone(f.id);
-      return '<li><button type="button" class="check-btn" data-act="toggle-food" data-food="' + f.id + '" aria-pressed="' + on + '">' +
-        '<span class="check-box" aria-hidden="true"><svg class="ic"><use href="#i-check"></use></svg></span>' +
-        '<span class="check-text"><b>' + esc(f.name) + '</b><span>' + f.time + ' · ' + esc(f.note) + '</span></span>' +
-        '<span class="check-state">' + (on ? '완료' : '눌러서 체크') + '</span>' +
-        '</button></li>';
-    }).join('');
-    return '<h3 class="sect-title">오늘의 이유식 체크 <span>3끼 중 ' + done + '끼 완료</span></h3>' +
-      '<ul class="check-list">' + checks + '</ul>' +
-      '<h3 class="sect-title">새 재료 알레르기 테스트 <span>한 번에 하나 · 3일 간격</span></h3>' +
-      '<ul class="allergy-list">' + FOODS.map(allergyItemHtml).join('') + '</ul>';
+    return statHtml +
+      foodFormHtml() +
+      foodHistoryHtml(meals, now) +
+      foodIngBoardHtml(meals) +
+      foodRecipeStageHtml(stage) +
+      newbornHtml;
   }
 
   function buildFoodGuide(stage, day, now) {
-    if (stage === 'newborn') {
-      return goldenCardHtml(stage, day, now) +
-        '<div class="ai-card">' +
-          '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>초기 이유식 미리보기</b></div>' +
-          '<p>이유식은 만 4~6개월에 시작해요. 목을 가누고 음식에 관심을 보이면 <strong>쌀미음 10배죽</strong>을 한 숟갈씩 시작해요.</p>' +
-          '<p>새 재료는 한 번에 하나씩, 3일 간격으로 시도해요.</p>' +
-        '</div>' +
-        nightHintHtml() +
-        '<div class="recipe-list">' +
-          '<div class="recipe"><span class="r-step">1</span><div><b>쌀미음 10배죽</b><span>쌀 10g + 물 100ml, 10~15분 끓여 곱게 갈아요.</span></div></div>' +
-          '<div class="recipe"><span class="r-step">2</span><div><b>새 재료 3일 규칙</b><span>같은 양으로 3일 동안 먹여 보고 발진·구토·설사를 살펴요.</span></div></div>' +
-          '<div class="recipe"><span class="r-step">3</span><div><b>첫 시도는 오전에</b><span>이상 반응이 생겨도 병원에 갈 시간이 있게 낮에 시작해요.</span></div></div>' +
+    const meals = foodMeals();
+    const today = foodMealsToday(now);
+    const stats = foodIngredientStats(meals);
+    const totTxt = foodTotalText(today);
+    const caution = stats.filter(function (x) { return x.caution; });
+    let card;
+    if (!meals.length) {
+      card = '<div class="ai-card">' +
+          '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>' + (stage === 'newborn' ? '이유식 미리 보기' : '오늘의 이유식 시작') + '</b></div>' +
+          '<p>' + (stage === 'newborn' ? '이유식은 만 4~6개월부터 시작해요. 목을 가누고 음식에 관심을 보이면 <strong>쌀미음 10배죽</strong>을 한 숟가락부터 시작해요.' : '오늘 먹인 이유식을 <strong>이유식 수기 기록</strong>에 남겨 보세요. 먹은 메뉴와 재료가 차곡차곡 쌓여 히스토리와 재료 보드가 만들어져요.') + '</p>' +
+          '<p><strong>단계별 추천 메뉴</strong>에서 <strong>+ 오늘 기록에 넣기</strong>를 누르면 메뉴와 재료가 폼에 바로 채워져요.</p>' +
+        '</div>';
+    } else {
+      card = '<div class="ai-card' + (caution.length ? ' is-warn' : '') + '">' +
+          '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>오늘의 이유식</b></div>' +
+          '<p>오늘 <strong>' + today.length + '회</strong>' + (totTxt ? ' · 총 <strong>' + esc(totTxt) + '</strong>' : '') + '. ' + (today[0] ? '최근 메뉴는 <strong>' + esc(today[0].name) + '</strong>이에요.' : '오늘은 아직 기록 전이에요.') + '</p>' +
+          '<p>지금까지 <strong>' + stats.length + '가지 재료</strong>를 먹어 봤어요.' + (caution.length ? ' ⚠️ 주의 재료: <strong>' + esc(caution.map(function (x) { return x.name; }).join(', ')) + '</strong> — 잠시 멈추고 소아과에 상담하세요.' : ' 새 재료는 3일 간격으로 하나씩 살펴봐요.') + '</p>' +
         '</div>';
     }
-    const done = FOODS.filter(function (f) { return isFoodDone(f.id); }).length;
-    return goldenCardHtml(stage, day, now) +
-      '<div class="ai-card">' +
-        '<div class="ai-card-head"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><b>오늘의 초기 이유식</b></div>' +
-        '<p>오늘 3끼 중 <strong>' + done + '끼 완료</strong>. 초기 이유식은 묽은 10배죽에서 시작해 아이 반응에 맞춰 천천히 되직하게 해요.</p>' +
-      '</div>' +
-      nightHintHtml() +
-      foodRecipeHtml() +
-      '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>새 재료는 3일 간격으로 하나씩! 발진·구토·설사가 있으면 바로 멈추고 소아과에 상담하세요.</span></div>';
+    const tip = '<div class="ai-tip"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg><span>새 재료는 한 번에 하나씩 3일 동안 같은 양으로 먹여 보고, 발진·구토·설사가 있으면 바로 멈추고 소아과에 상담하세요.</span></div>';
+    return goldenCardHtml(stage, day, now) + card + nightHintHtml() + tip;
   }
 
   /* =========================================================
@@ -7302,7 +7588,7 @@
     vaccine: buildVaccineGuide
   };
   const PANE_HINTS = {
-    feed: '탭하면 바로 저장', diaper: '탭하면 바로 저장', food: '탭하면 바로 저장',
+    feed: '탭하면 바로 저장', diaper: '탭하면 바로 저장', food: '수기 기록 · 추천 메뉴',
     hospital: '탭하면 바로 저장', shopping: '트렌드 카테고리 선택', photo: '무드 필터 · 사진 추가',
     sns: '인스타·릴스 공유 스튜디오', sound: '자장가·소음·동요·클래식·동화·영어', community: '공감 · 댓글 · 새 글',
     vaccine: '완료 체크 · 접종일 기록'
@@ -7756,6 +8042,13 @@
       if (el.dataset.vax) sel += '[data-vax="' + el.dataset.vax + '"]';
       if (el.dataset.scheck) sel += '[data-scheck="' + el.dataset.scheck + '"]';
       if (el.dataset.rcheck) sel += '[data-rcheck="' + el.dataset.rcheck + '"]';
+      if (el.dataset.unit) sel += '[data-unit="' + el.dataset.unit + '"]';
+      if (el.dataset.portion) sel += '[data-portion="' + el.dataset.portion + '"]';
+      if (el.dataset.slot) sel += '[data-slot="' + el.dataset.slot + '"]';
+      if (el.dataset.reaction) sel += '[data-reaction="' + el.dataset.reaction + '"]';
+      if (el.dataset.ing) sel += '[data-ing="' + el.dataset.ing + '"]';
+      if (el.dataset.step) sel += '[data-step="' + el.dataset.step + '"]';
+      if (el.dataset.meal) sel += '[data-meal="' + el.dataset.meal + '"]';
       return sel;
     }
     if (el.dataset.vaxDate) return '[data-vax-date="' + el.dataset.vaxDate + '"]';
@@ -8529,6 +8822,9 @@
       } else if (t.id === 'coachInput') {
         coachDraft = t.value;
         updateCoachLive();
+      } else if (t.getAttribute && t.getAttribute('data-food-field')) {
+        const fd = foodDraftState();
+        fd[t.getAttribute('data-food-field')] = t.value;
       }
     });
 
@@ -8543,6 +8839,11 @@
       if (e.target && e.target.id === 'coachInput' && e.key === 'Enter') {
         e.preventDefault();
         submitCoachInput();
+      }
+      if (e.target && e.target.id === 'foodIngCustom' && e.key === 'Enter') {
+        e.preventDefault();
+        const addBtn = $('#paneAction [data-act="food-ing-add"]');
+        if (addBtn) addBtn.click();
       }
     });
 
@@ -8635,6 +8936,13 @@
       if (!f) return;
       const d = feedDraftState();
       d[f] = t.value;
+    });
+    $('#panel').addEventListener('input', function (e) {
+      const t = e.target;
+      const ff = t && t.getAttribute ? t.getAttribute('data-food-field') : null;
+      if (!ff) return;
+      const fd = foodDraftState();
+      fd[ff] = t.value;
     });
 
     /* ---- Panel action delegation ---- */
@@ -8998,6 +9306,129 @@
       } else if (act === 'stool-note') {
         pendingStoolNote = pendingStoolNote === el.dataset.note ? '' : el.dataset.note;
         msg = null;
+      /* ---- 🥣 이유식 v2: 수기 기록 · 히스토리 · 재료 보드 · 추천 메뉴 ---- */
+      } else if (act === 'food-unit' || act === 'food-portion' || act === 'food-slot' || act === 'food-reaction' || act === 'food-ing' || act === 'food-ing-add' || act === 'food-edit-cancel' || act === 'food-hist-filter' || act === 'food-ing-filter-clear' || act === 'food-del') {
+        const d = foodDraftState();
+        if (act === 'food-unit') {
+          d.unit = el.dataset.unit === 'ml' ? 'ml' : 'g';
+        } else if (act === 'food-portion') {
+          const p = el.dataset.portion;
+          d.portion = d.portion === p ? '' : (p || '');
+        } else if (act === 'food-slot') {
+          d.slot = el.dataset.slot || d.slot;
+        } else if (act === 'food-reaction') {
+          const r = el.dataset.reaction;
+          d.reaction = d.reaction === r ? '' : (r || '');
+        } else if (act === 'food-ing') {
+          const ing = String(el.dataset.ing || '').trim();
+          if (ing) {
+            const i = d.ingredients.indexOf(ing);
+            if (i >= 0) d.ingredients.splice(i, 1);
+            else if (d.ingredients.length < 16) d.ingredients.push(ing);
+          }
+        } else if (act === 'food-ing-add') {
+          const inp = $('#foodIngCustom');
+          const raw = String((inp && inp.value) || d.ingCustom || '').trim().replace(/\s+/g, ' ').slice(0, 12);
+          if (!raw) { toast('추가할 재료를 적어 주세요 · 예: 병아리콩'); if (inp) inp.focus(); return; }
+          if (d.ingredients.indexOf(raw) < 0 && d.ingredients.length < 16) d.ingredients.push(raw);
+          d.ingCustom = '';
+          msg = '재료 ‘' + raw + '’을(를) 담았어요';
+        } else if (act === 'food-edit-cancel') {
+          foodDraft = null;
+          msg = '수정을 취소했어요';
+          keepScroll = false;
+        } else if (act === 'food-hist-filter') {
+          const f2 = el.dataset.filter;
+          foodHistFilter = (f2 === 'today' || f2 === '7d') ? f2 : 'all';
+          msg = null;
+        } else if (act === 'food-ing-filter-clear') {
+          foodHistIng = '';
+          msg = '재료 필터를 풀었어요';
+        } else if (act === 'food-del') {
+          const did = el.dataset.meal;
+          const rec = foodMeals().find(function (m) { return m.id === did; });
+          if (rec) {
+            lsRemove(ck(K.mealPrefix + did));
+            if (foodDraft && foodDraft.editId === did) foodDraft = null;
+            msg = '‘' + rec.name + '’ 기록을 지웠어요';
+          }
+        }
+      } else if (act === 'food-edit') {
+        const rec = foodMeals().find(function (m) { return m.id === el.dataset.meal; });
+        if (!rec) { renderPanel(); toast('이미 삭제된 기록이에요'); return; }
+        foodDraft = {
+          name: rec.name, amount: rec.amount != null ? String(rec.amount) : '', unit: rec.unit === 'ml' ? 'ml' : 'g',
+          portion: rec.portion || '', slot: rec.slot || foodSlotForHour(new Date(rec.at).getHours()), time: fmtTime(rec.at),
+          ingredients: Array.isArray(rec.ingredients) ? rec.ingredients.slice() : [], reaction: rec.reaction || '',
+          memo: rec.memo || '', ingCustom: '', editId: rec.id
+        };
+        renderPanel({ resetScroll: true });
+        renderBoard(); updateStatus();
+        restoreFocus('#foodName');
+        toast('기록을 불러왔어요 · 고친 뒤 수정 저장을 눌러 주세요');
+        return;
+      } else if (act === 'food-use') {
+        const st2 = FOOD_STAGES.find(function (s) { return s.id === el.dataset.step; });
+        const rec = st2 && st2.items[Number(el.dataset.idx)];
+        if (!rec) return;
+        const nd = new Date(now);
+        foodDraft = {
+          name: rec.name, amount: '', unit: 'g', portion: '', slot: foodSlotForHour(nd.getHours()),
+          time: pad2(nd.getHours()) + ':' + pad2(nd.getMinutes()), ingredients: rec.ing.slice(),
+          reaction: '', memo: '', ingCustom: '', editId: ''
+        };
+        renderPanel({ resetScroll: true });
+        const a3 = $('#paneAction'); if (a3) a3.scrollTop = 0;
+        restoreFocus('#foodName');
+        toast(rec.name + ' · 재료 ' + rec.ing.length + '가지를 폼에 채웠어요 · 양만 넣고 저장!');
+        return;
+      } else if (act === 'food-save') {
+        const d = foodDraftState();
+        const name = String(d.name || '').trim();
+        if (!name) { toast('메뉴명을 적어 주세요 · 예: 소고기 애호박죽'); const ni = $('#foodName'); if (ni) ni.focus(); return; }
+        const amtRaw = String(d.amount == null ? '' : d.amount).trim();
+        let amt = null;
+        if (amtRaw !== '') {
+          const n = Number(amtRaw.replace(',', '.'));
+          if (!isFinite(n) || n < 0 || n > 500) { toast('섭취량은 0~500 사이 숫자로 적어 주세요'); const ai = $('#foodAmount'); if (ai) ai.focus(); return; }
+          amt = Math.round(n * 10) / 10;
+        }
+        const existing = d.editId ? foodMeals().find(function (m) { return m.id === d.editId; }) : null;
+        const nd = new Date(now);
+        const timeStr = /^\d{2}:\d{2}$/.test(d.time || '') ? d.time : (pad2(nd.getHours()) + ':' + pad2(nd.getMinutes()));
+        const baseDate = existing ? new Date(existing.at) : nd;
+        const hm = timeStr.split(':');
+        const at = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), Number(hm[0]), Number(hm[1]), 0, 0).getTime();
+        const slotOk = FOOD_SLOTS.some(function (s) { return s.id === d.slot; });
+        const rec = {
+          id: existing ? existing.id : newId('m'), type: 'meal', at: at,
+          slot: slotOk ? d.slot : foodSlotForHour(new Date(at).getHours()),
+          name: name.slice(0, 40), amount: amt, unit: d.unit === 'ml' ? 'ml' : 'g',
+          portion: FOOD_PORTIONS.some(function (p) { return p.id === d.portion; }) ? d.portion : '',
+          ingredients: (Array.isArray(d.ingredients) ? d.ingredients : []).map(function (x) { return String(x).trim(); }).filter(Boolean).slice(0, 16),
+          reaction: FOOD_REACTIONS.some(function (r) { return r.id === d.reaction; }) ? d.reaction : '',
+          memo: String(d.memo || '').trim().slice(0, 80)
+        };
+        if (existing) rec.createdAt = existing.createdAt || existing.at;
+        lsSet(ck(K.mealPrefix + rec.id), JSON.stringify(rec));
+        foodDraft = null;
+        foodHistIng = '';
+        keepScroll = false;
+        msg = (existing ? '수정했어요 · ' : '저장했어요 · ') + rec.name + (amt != null ? ' ' + amt + rec.unit : '') + (rec.portion ? ' (' + foodPortionLabel(rec.portion) + ')' : '');
+      } else if (act === 'food-ing-filter') {
+        const ing = String(el.dataset.ing || '');
+        foodHistIng = foodHistIng === ing ? '' : ing;
+        renderPanel(); renderBoard(); updateStatus();
+        if (foodHistIng) {
+          const h = $('#foodHistory'), a4 = $('#paneAction');
+          if (h && a4) {
+            const top = h.getBoundingClientRect().top - a4.getBoundingClientRect().top + a4.scrollTop - 8;
+            a4.scrollTop = Math.max(0, top);
+          }
+        }
+        restoreFocus(focusSelectorFor(el));
+        toast(foodHistIng ? '‘' + foodHistIng + '’이(가) 든 메뉴만 모아 봤어요' : '재료 필터를 풀었어요');
+        return;
       } else if (act === 'toggle-food') {
         const id = el.dataset.food;
         if (isFoodDone(id)) { lsRemove(ck(K.foodPrefix + id)); msg = '체크를 풀었어요'; }
@@ -9109,7 +9540,7 @@
         if (lsGet(ck(K.cartPrefix + sku)) === '1') { lsRemove(ck(K.cartPrefix + sku)); msg = '담은 것을 뺐어요'; }
         else { lsSet(ck(K.cartPrefix + sku), '1'); msg = '아이템을 담았어요'; }
       } else if (act === 'food-recipe') {
-        foodRecipeTab = el.dataset.step || 'early';
+        foodRecipeStage = el.dataset.step || '';
         msg = null;
       } else if (act === 'filter') {
         photoFilter = el.dataset.filter;
@@ -9369,7 +9800,7 @@
       if (act === 'shop-cat' || act === 'cm-cat' || act === 'cm-submit' || act === 'cm-write' || act === 'cm-cancel') {
         renderPanel(true);
         const g = $('#paneGuideBody'); if (g) g.scrollTop = 0;
-      } else if (act === 'toggle-teaser' || act === 'qa' || act === 'filter' || act === 'food-recipe' || act === 'photo-tag' || act === 'photo-age-filter' || act === 'photo-badge' || act === 'photo-sticker' || act === 'photo-frame' || act === 'cm-postcat' || act === 'cm-like' || act === 'cm-open' || act === 'cm-cmt-submit') {
+      } else if (act === 'toggle-teaser' || act === 'qa' || act === 'filter' || act === 'photo-tag' || act === 'photo-age-filter' || act === 'photo-badge' || act === 'photo-sticker' || act === 'photo-frame' || act === 'cm-postcat' || act === 'cm-like' || act === 'cm-open' || act === 'cm-cmt-submit') {
         renderPanel(true);
       } else if (act.indexOf('sns-') === 0) {
         renderPanel();

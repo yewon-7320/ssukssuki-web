@@ -382,6 +382,23 @@
             createdAt: new Date(rec.at).toISOString(),
           });
         } catch (e) { /* ignore */ }
+      } else if (k.indexOf("bh_meal_") === 0) {
+        // 이유식 수기 기록 — care_logs(category 'food', payload.type 'meal') 로 동기화
+        var msp = splitSuffix(k.slice("bh_meal_".length));
+        try {
+          var mrec = JSON.parse(raw);
+          if (!mrec || typeof mrec !== "object" || !mrec.id) return;
+          var mat = Number(mrec.at);
+          if (!isFinite(mat) || mat <= 0) mat = Date.now();
+          logs.push({
+            localId: "meal:" + mrec.id,
+            childClientId: msp.childId,
+            category: "food",
+            payload: mrec,
+            recordedBy: displayName,
+            createdAt: new Date(mat).toISOString(),
+          });
+        } catch (e) { /* ignore */ }
       } else if (k.indexOf("bh_food_") === 0) {
         var fp = splitSuffix(k.slice("bh_food_".length));
         var at = Number(raw);
@@ -438,6 +455,10 @@
       var parts = splitSuffix(k.slice("bh_log_".length));
       return "log:" + parts.base;
     }
+    if (k.indexOf("bh_meal_") === 0) {
+      var mp0 = splitSuffix(k.slice("bh_meal_".length));
+      return "meal:" + mp0.base;
+    }
     if (k.indexOf("bh_food_") === 0) {
       var fp = splitSuffix(k.slice("bh_food_".length));
       return "food:" + fp.childId + ":" + fp.base;
@@ -449,8 +470,14 @@
     opts = opts || {};
     var versionChanged = snap.version !== lastVersion;
     if (!versionChanged && !opts.force) {
-      // even if unchanged, keep lastSyncAt fresh
-      return;
+      // 버전 해시는 '내가 방금 쓴 기록을 다른 기기가 지워' 이전 상태로 되돌아갈 수 있다.
+      // 서버 기록 ID 목록과 이 기기의 synced.logs 가 어긋나면 버전이 같아도 다시 반영한다.
+      var serverIdList = (snap.logs || []).map(function (l) { return String(l.local_id || l.id || ""); }).filter(Boolean);
+      var drift = serverIdList.length !== synced.logs.length || serverIdList.some(function (id) { return synced.logs.indexOf(id) < 0; });
+      if (!drift) {
+        // even if unchanged, keep lastSyncAt fresh
+        return;
+      }
     }
     hydrating = true;
     window.__sssHydrating = true;
@@ -517,6 +544,13 @@
           serverLogIds.push(l.local_id || ("med:" + child + ":" + mat));
           return;
         }
+        if (l.category === "food" && payload.type === "meal" && payload.id) {
+          var mfkey = "bh_meal_" + payload.id + suffix;
+          lsSetRaw(mfkey, JSON.stringify(payload));
+          serverLogKeys[mfkey] = true;
+          serverLogIds.push(l.local_id || ("meal:" + payload.id));
+          return;
+        }
         if (l.category === "food" && payload.foodId) {
           var fat = Number(payload.at) || Date.parse(l.created_at) || Date.now();
           var fkey = "bh_food_" + payload.foodId + suffix;
@@ -544,7 +578,7 @@
       var localKeys = [];
       try { localKeys = Object.keys(window.localStorage); } catch (e) { localKeys = []; }
       localKeys.forEach(function (k) {
-        if (k.indexOf("bh_log_") !== 0 && k.indexOf("bh_food_") !== 0) return;
+        if (k.indexOf("bh_log_") !== 0 && k.indexOf("bh_food_") !== 0 && k.indexOf("bh_meal_") !== 0) return;
         if (serverLogKeys[k]) return;
         var lid = localIdForKey(k);
         if (lid && synced.logs.indexOf(lid) >= 0) lsRemoveRaw(k);
@@ -831,7 +865,7 @@
     var keys = [];
     try { keys = Object.keys(window.localStorage); } catch (e) { return; }
     keys.forEach(function (k) {
-      if (k.indexOf("bh_log_") === 0 || k.indexOf("bh_food_") === 0 || k.indexOf("bh_vax_") === 0 ||
+      if (k.indexOf("bh_log_") === 0 || k.indexOf("bh_food_") === 0 || k.indexOf("bh_meal_") === 0 || k.indexOf("bh_vax_") === 0 ||
           k.indexOf("bh_temp_last") === 0 || k.indexOf("bh_med_at") === 0) {
         lsRemoveRaw(k);
       }
@@ -923,6 +957,24 @@
       });
       return;
     }
+    if (key.indexOf("bh_meal_") === 0) {
+      var mp1 = splitSuffix(key.slice("bh_meal_".length));
+      var mval = null;
+      try { mval = JSON.parse(value); } catch (e) { return; }
+      if (!mval || typeof mval !== "object" || !mval.id) return;
+      var mAt = Number(mval.at) || Date.now();
+      var mLid = "meal:" + mval.id;
+      enqueue("meal", function () {
+        return api("/api/logs", {
+          method: "POST",
+          body: { action: "upsert", code: code, log: {
+            localId: mLid, childClientId: mp1.childId, category: "food", payload: mval,
+            recordedBy: memberName(), createdAt: new Date(mAt).toISOString(),
+          } },
+        }).then(function () { markSynced("logs", mLid); });
+      });
+      return;
+    }
     if (key.indexOf("bh_food_") === 0) {
       var fp = splitSuffix(key.slice("bh_food_".length));
       var fat = Number(value) || Date.now();
@@ -996,6 +1048,15 @@
       enqueue("log-del", function () {
         return api("/api/logs", { method: "POST", body: { action: "delete", code: code, localId: lid } })
           .then(function () { unmarkSynced("logs", lid); });
+      });
+      return;
+    }
+    if (key.indexOf("bh_meal_") === 0) {
+      var mp2 = splitSuffix(key.slice("bh_meal_".length));
+      var mLid2 = "meal:" + mp2.base;
+      enqueue("meal-del", function () {
+        return api("/api/logs", { method: "POST", body: { action: "delete", code: code, localId: mLid2 } })
+          .then(function () { unmarkSynced("logs", mLid2); });
       });
       return;
     }
