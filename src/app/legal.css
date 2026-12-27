@@ -472,3 +472,6 @@ body:has(.legal-page) {
   .legal-hero { padding: 30px 28px 26px; }
   .legal-card { padding: 26px 26px 22px; }
 }
+
+/* 앵커 이동 시 고정 상단 바에 제목이 가리지 않도록 (/support#delete 등) */
+.legal-card[id] { scroll-margin-top: 86px; }
