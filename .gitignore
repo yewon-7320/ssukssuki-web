@@ -27,3 +27,9 @@ yarn-error.log*
 
 # local fallback data (when Supabase env vars are not set)
 dreamworkshop-data
+
+# Android upload keystore (절대 커밋 금지)
+android/app/upload-keystore.jks
+android/keystore.properties
+*.jks
+*.keystore

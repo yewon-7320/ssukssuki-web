@@ -3228,12 +3228,18 @@
       '같이 기록하면 실시간으로 동기화돼요. 6자리 초대 코드로 참여해 주세요.\n' +
       '초대 코드: 가족 공간에서 확인';
   }
+  function legalLinksHtml() {
+    return '<div class="legal-links" aria-label="약관 및 고객지원">' +
+      '<a href="/privacy">개인정보처리방침</a><span class="legal-dot" aria-hidden="true">·</span>' +
+      '<a href="/terms">이용약관·의료 면책</a><span class="legal-dot" aria-hidden="true">·</span>' +
+      '<a href="/support">고객지원·데이터 삭제</a></div>';
+  }
   function renderCoparentModal() {
     const body = $('#coparentBody');
     if (!body) return;
     const cloud = window.SsukssukiCloud;
     if (cloud && cloud.renderFamilyModalHtml) {
-      body.innerHTML = cloud.renderFamilyModalHtml();
+      body.innerHTML = cloud.renderFamilyModalHtml() + legalLinksHtml();
       return;
     }
     const conn = cpConnected();
@@ -3268,7 +3274,7 @@
         '<button type="button" class="btn btn-primary btn-block" data-act="cp-copy"><svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg>초대 문구 복사</button>' +
         (cpFlash ? '<p class="cp-flash" role="status">' + esc(cpFlash) + '</p>' : '') +
         '<p class="cf-hint">카카오톡으로 직접 보내려면 복사한 초대 문구를 대화방에 붙여넣어 주세요. 복사 버튼이 안 되면 위 미리보기 문구를 길게 눌러 복사해 주세요.</p>' +
-      '</div>';
+      '</div>' + legalLinksHtml();
   }
   function openCoparentModal() {
     cpFlash = '';
@@ -3790,7 +3796,8 @@
       '<div class="tile-toggle-list">' + rows + '</div>' +
       resetZone +
       '<div class="cf-actions"><button type="button" class="btn btn-soft" data-tile-reset>기본 순서 · 전체 켜기</button>' +
-      '<button type="button" class="btn btn-primary" id="tileModalDone">완료</button></div>';
+      '<button type="button" class="btn btn-primary" id="tileModalDone">완료</button></div>' +
+      legalLinksHtml();
   }
   function moveTile(key, dir) {
     const movable = storedTileOrder();

@@ -4486,3 +4486,23 @@ html, body { overscroll-behavior: none; }
 :root[data-night="on"] .look-save { background: var(--stone); color: var(--ink); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .7); }
 :root[data-mode="dark"] .look-save.is-on,
 :root[data-night="on"] .look-save.is-on { background: var(--peach); color: var(--on-peach); }
+
+/* =========================================================================
+   약관·개인정보·고객지원 링크 (홈 폴더 설정 · 공동양육자 초대 모달 하단)
+   ========================================================================= */
+.legal-links {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 2px 4px; margin-top: 12px; padding-top: 10px;
+  border-top: 1px dashed var(--line-2);
+  font-size: 11.5px; font-weight: 800; letter-spacing: -.02em; color: var(--muted);
+  line-height: 1.4;
+}
+.legal-links a {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 6px;
+  border-radius: 999px; color: var(--ink-2); text-decoration: underline;
+  text-decoration-color: var(--line-2); text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.legal-links a:active { opacity: .65; }
+@media (hover: hover) { .legal-links a:hover { color: var(--ink); background: var(--stone); } }
+.legal-links .legal-dot { color: var(--line-2); }

@@ -1,5 +1,5 @@
 /* 애기어때 PWA 서비스 워커 — 아이폰 홈화면 설치 · 오프라인 앱 쉘 · 사운드/이미지 런타임 캐시 */
-const VERSION = "ssukssuki-v15";
+const VERSION = "ssukssuki-v16";
 const SHELL_CACHE = `${VERSION}-shell`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const AUDIO_CACHE = `${VERSION}-audio`;
@@ -7,6 +7,9 @@ const AUDIO_CACHE = `${VERSION}-audio`;
 const SHELL_URLS = [
   "/",
   "/manifest.json",
+  "/privacy",
+  "/terms",
+  "/support",
   "/board.js",
   "/ssukssuki-cloud.js",
   "/icons/icon-192.png",
@@ -55,11 +58,16 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put("/", copy));
+          // 홈보드("/") 응답만 앱 셸로 캐시하고, /privacy · /terms · /support 같은
+          // 문서 페이지는 각자 URL로 캐시해 오프라인에서도 같은 페이지를 보여 준다.
+          if (res && res.ok) {
+            const copy = res.clone();
+            const key = url.pathname === "/" ? "/" : url.pathname;
+            caches.open(SHELL_CACHE).then((cache) => cache.put(key, copy));
+          }
           return res;
         })
-        .catch(() => caches.match("/"))
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/")))
     );
     return;
   }
