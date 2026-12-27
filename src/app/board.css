@@ -1263,18 +1263,49 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .med-status b { font-size: 14px; font-weight: 800; letter-spacing: -.02em; }
 .med-status span { font-size: 12px; line-height: 1.45; color: var(--muted); }
 
+/* ---------- 🏥 주변 소아과 (실제 데이터 · 전화·네이버 연결) ---------- */
+.clinic-sec { margin-top: 4px; }
+.clinic-tools { display: flex; flex-direction: column; gap: 8px; }
+.clinic-locate-btn { min-height: 48px; font-size: 14.5px; font-weight: 800; }
+.clinic-search { display: flex; align-items: center; gap: 6px; }
+.clinic-input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
+  font-family: var(--font-sans); font-size: 16px; font-weight: 600; letter-spacing: -.02em;
+  -webkit-appearance: none; appearance: none;
+}
+.clinic-input:focus { outline: none; border-color: var(--sage); box-shadow: 0 0 0 3px var(--sage-soft); }
+.clinic-input::placeholder { color: var(--muted); font-weight: 500; font-size: 13px; letter-spacing: -.02em; }
+.clinic-search-btn { flex: 0 0 auto; min-height: 48px; padding: 0 14px; font-size: 13.5px; font-weight: 800; }
+.clinic-search-btn .ic { width: 17px; height: 17px; }
+.clinic-quick-row { display: flex; gap: 6px; overflow-x: auto; padding: 1px 1px 2px; scrollbar-width: none; }
+.clinic-quick-row::-webkit-scrollbar { display: none; }
+.clinic-quick {
+  flex: 0 0 auto; min-height: 38px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  font-family: var(--font-sans); font-size: 12.5px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap;
+}
+.clinic-quick.is-night { background: var(--surface); color: var(--peach-ink); border-color: var(--line); }
+.clinic-quick[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.clinic-status { margin: 10px 2px 8px; font-size: 12px; font-weight: 600; line-height: 1.45; color: var(--muted); letter-spacing: -.01em; }
+.clinic-loading { display: inline-flex; align-items: center; gap: 6px; }
 .clinic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.clinic-empty { margin: 0; padding: 18px 14px; border-radius: 20px; border: 1px dashed var(--line-2); background: var(--canvas); color: var(--muted); font-size: 13px; line-height: 1.55; text-align: center; }
 .clinic-card { padding: 13px 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); }
-.clinic-card.is-closed { opacity: .72; }
-.clinic-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.clinic-top b { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; }
-.clinic-badge { flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; background: var(--sage-soft); color: var(--sage-ink); font-size: 11px; font-weight: 800; }
-.clinic-badge.is-night { background: var(--peach-soft); color: var(--peach-ink); }
-.clinic-badge.is-closed { background: var(--stone); color: var(--muted); }
-.clinic-meta { margin: 4px 0 10px; font-size: 12px; line-height: 1.45; color: var(--muted); }
-.clinic-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.map-slot { display: inline-flex; }
-.clinic-booked { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--sage-ink); }
+.clinic-card.is-night { border-color: var(--line-2); }
+.clinic-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.clinic-top b.clinic-name { font-size: 14px; font-weight: 800; letter-spacing: -.02em; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.clinic-badge { flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; background: var(--peach-soft); color: var(--peach-ink); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.clinic-meta { margin: 5px 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.clinic-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.clinic-tel-txt { font-weight: 800; color: var(--ink); letter-spacing: .01em; }
+.clinic-dist { font-weight: 800; color: var(--sage-ink); }
+.clinic-dot { color: var(--muted); opacity: .6; }
+.clinic-addr { margin-top: 2px; word-break: keep-all; overflow-wrap: anywhere; }
+.clinic-hours { margin-top: 3px; font-size: 11.5px; font-weight: 600; color: var(--peach-ink); line-height: 1.45; word-break: keep-all; }
+.clinic-actions { display: flex; gap: 6px; }
+.clinic-actions .btn { flex: 1 1 0; min-height: 44px; padding: 0 10px; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.clinic-source { margin-top: 10px; }
 
 /* ---------- Shopping · MZ lookbook ---------- */
 .trend-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
@@ -3480,10 +3511,11 @@ html, body { overscroll-behavior: none; }
 .med-care-card h4 { font-size: 13.5px; }
 .med-care-card li { font-size: 13px; }
 .med-care-warn { font-size: 12px; }
-.clinic-top b { font-size: 14.5px; }
+.clinic-top b.clinic-name { font-size: 15.5px; }
 .clinic-badge { font-size: 12px; }
 .clinic-meta { font-size: 13px; }
-.clinic-booked { font-size: 12.5px; }
+.clinic-actions .btn { font-size: 14.5px; }
+.clinic-empty { font-size: 14px; }
 .trend-pill { font-size: 12.5px; }
 
 .vax-folder-tab, .chk-tab, .check-tab { font-size: 13.5px; }

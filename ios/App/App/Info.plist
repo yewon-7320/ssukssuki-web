@@ -30,6 +30,8 @@
 	<string>성장컷 사진으로 올릴 아이 사진을 선택하고, 대변·피부 상태 확인용 사진을 불러오기 위해 사진 접근이 필요합니다. 선택한 점검 사진은 서버에 저장되지 않습니다.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>스티커·프레임으로 꾸민 성장컷 사진을 사진첩에 저장하기 위해 사진 추가 권한이 필요합니다.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>현재 위치 기준으로 가까운 소아과를 찾기 위해 위치 접근이 필요합니다.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>

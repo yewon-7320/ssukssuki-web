@@ -38,6 +38,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 내 위치 기준 주변 소아과 찾기 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 성장컷 촬영 · 대변/피부발진 사진 점검용 (없는 기기도 설치 가능하도록 required=false) -->
     <uses-permission android:name="android.permission.CAMERA" />
