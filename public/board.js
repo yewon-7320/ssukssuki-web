@@ -3386,6 +3386,16 @@
     chkClinicState.draft = '';
     return true;
   }
+  // 검진 병원 종류(소아과 ↔ 치과)를 바꾼 뒤 이전에 보던 결과를 이어서 다시 찾는다.
+  // ('소아치과' 검색어를 소아과에 그대로 쓰는 것처럼 반대 종류에 맞지 않는 검색어는 비워 둔다)
+  function chkClinicResume(prevMode, prevQ) {
+    if (prevMode === 'nearby' && chkClinicState.origin) { loadClinicsNearby('chk'); return; }
+    if (prevMode === 'search' && prevQ) {
+      const kind = clinicKindOf('chk');
+      const mismatched = (kind === 'pediatric' && prevQ.indexOf('치과') >= 0) || (kind === 'dental' && /소아과|소아청소년과/.test(prevQ));
+      if (!mismatched) loadClinicsSearch('chk', prevQ);
+    }
+  }
 
   function cartCount() {
     return lsKeys().filter(function (k) { return k.indexOf(K.cartPrefix) === 0 && keyInChildScope(k) && lsGet(k) === '1'; }).length;
@@ -9556,8 +9566,7 @@
           renderPanel();
           restoreFocus('[data-act="chk-clinic-kind"][data-kind="' + kind + '"]');
           toast(kind === 'dental' ? '🦷 치아검진 치과로 바꿨어요' : '🩺 영유아검진 소아과로 바꿨어요');
-          if (prevMode === 'nearby' && chkClinicState.origin) loadClinicsNearby('chk');
-          else if (prevMode === 'search' && prevQ) loadClinicsSearch('chk', prevQ);
+          chkClinicResume(prevMode, prevQ);
         }
         return;
       }
@@ -9741,10 +9750,7 @@
           const a1 = $('#paneAction'); if (a1) a1.scrollTop = 0;
           const sc1 = coachScrollEl(); if (sc1) sc1.scrollTop = 0; else { const g1 = $('#paneGuideBody'); if (g1) g1.scrollTop = 0; }
           restoreFocus('[data-act="checkup-tab"][data-tab="' + checkupTab + '"]');
-          if (kindChanged) {
-            if (prevMode === 'nearby' && chkClinicState.origin) loadClinicsNearby('chk');
-            else if (prevMode === 'search' && prevQ) loadClinicsSearch('chk', prevQ);
-          }
+          if (kindChanged) chkClinicResume(prevMode, prevQ);
         }
         return;
       }
