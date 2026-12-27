@@ -536,17 +536,17 @@
     newborn: [
       { id: 'nb-swaddle', img: '/assets/trend-shop-1.jpg', tag: '#성수쇼룸감성', title: '버터플라이 스와들 스카프', meta: '모로반사 진정 · 0~3개월', price: 32900 },
       { id: 'nb-bottle', img: '/assets/trend-shop-2.jpg', tag: '#국민템', title: '유리 젖병 160ml 2개', meta: '신생아 유속 S · 세척 여분', price: 18900 },
-      { id: 'look-ootd', img: '/assets/trend-photo-1.jpg', tag: '#OOTD', title: '크림 니트 & 버킷햇 룩', meta: '오늘의 무드 · 하늘이 스타일', price: null }
+      { id: 'look-ootd', img: '/assets/trend-photo-1.jpg', tag: '#OOTD', title: '크림 니트 & 버킷햇 룩', meta: '오늘의 무드 · 우리 아기 스타일', price: null }
     ],
     solids: [
       { id: 's-plate', img: '/assets/trend-food-1.jpg', tag: '#성수쇼룸감성', title: '실리콘 흡착식판 + 스푼', meta: '6개월+ 자기주도 식사', price: 22900 },
       { id: 's-cleanser', img: '/assets/trend-shop-2.jpg', tag: '#국민템', title: '젖병·이유식 세정제 500ml', meta: '무향 · 매일 쓰는 소모품', price: 8900 },
-      { id: 'look-ootd', img: '/assets/trend-photo-1.jpg', tag: '#OOTD', title: '크림 니트 & 버킷햇 룩', meta: '오늘의 무드 · 하늘이 스타일', price: null }
+      { id: 'look-ootd', img: '/assets/trend-photo-1.jpg', tag: '#OOTD', title: '크림 니트 & 버킷햇 룩', meta: '오늘의 무드 · 우리 아기 스타일', price: null }
     ],
     toddler: [
       { id: 't-plate', img: '/assets/trend-food-1.jpg', tag: '#성수쇼룸감성', title: '실리콘 흡착 식판 + 유아용 식기 세트', meta: '18개월+ · 5구', price: 25900 },
       { id: 't-shoes', img: '/assets/trend-shop-1.jpg', tag: '#감성육아', title: '유아 걸음마 실내화', meta: '발가락 자유 · 미끄럼방지', price: 29900 },
-      { id: 'look-ootd', img: '/assets/trend-photo-1.jpg', tag: '#OOTD', title: '크림 니트 & 버킷햇 룩', meta: '오늘의 무드 · 하늘이 스타일', price: null }
+      { id: 'look-ootd', img: '/assets/trend-photo-1.jpg', tag: '#OOTD', title: '크림 니트 & 버킷햇 룩', meta: '오늘의 무드 · 우리 아기 스타일', price: null }
     ]
   };
 
