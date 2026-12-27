@@ -1,6 +1,6 @@
 /**
  * 애기어때 스토어 심사·법적 고지 공통 값.
- * 운영 문의 이메일을 바꾸려면 이 파일의 CONTACT_EMAIL 한 곳만 고치면
+ * 운영 문의 이메일을 바꾸려면 이 파일의 contactEmail 한 곳만 고치면
  * /privacy · /terms · /support 세 페이지에 모두 반영됩니다.
  */
 export const LEGAL = {
@@ -10,8 +10,8 @@ export const LEGAL = {
   siteUrl: "https://ssukssuki-web.vercel.app",
   effectiveDate: "2026-12-27",
   operator: "애기어때 운영팀",
-  // TODO(출시 전 확인): 운영자 이메일 — Play Console / App Store Connect 개발자 연락처와 같은 주소로 교체
-  contactEmail: "support@aegieottae.app",
+  // 운영자 확정 문의 이메일 (2026-12-27) — Play Console / App Store Connect 개발자 연락처도 같은 주소로 설정
+  contactEmail: "whdmswjd6778@naver.com",
   packageId: "com.aegieottae.app",
 } as const;
 
