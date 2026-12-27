@@ -263,23 +263,36 @@
     { id: 'spoon', text: '숟가락을 혀로 밀어내지 않아요' }
   ];
 
-  /* ---------- 🏥 주변 소아과 (실제 데이터 · /api/clinics) ---------- */
-  // 샘플 병원·예약 요청은 제거했다. 병원·체온 패널의 '주변 소아과'는 /api/clinics에서
-  // 건강보험심사평가원(HIRA) 전국 병의원 현황 + E-Gen 달빛어린이병원 실제 데이터를 받아 보여 준다.
+  /* ---------- 🏥 주변 소아과 · 치과 (실제 데이터 · /api/clinics) ---------- */
+  // 샘플 병원·예약 요청은 제거했다. 병원·체온 패널의 '주변 소아과', 필수예방접종 패널의
+  // '근처 예방접종 소아과', 영유아·치아검진 패널의 '근처 검진 병원(소아과·치과)'은
+  // /api/clinics에서 건강보험심사평가원(HIRA) 전국 병의원 현황 + E-Gen 달빛어린이병원 실제 데이터를 받아 보여 준다.
   const CLINIC_DEFAULT_Q = '달빛';
   const CLINIC_QUICK = ['달빛', '강남', '분당', '해운대', '제주'];
-  const clinicState = {
-    mode: 'idle',      // 'idle' | 'night' | 'search' | 'nearby'
-    q: '',
-    draft: '',
-    origin: null,      // { lat, lng } — 마지막으로 확인한 내 위치
-    items: [],
-    total: 0,
-    nightCount: 0,
-    loading: false,
-    message: '',
-    seq: 0,
-    loaded: false
+  const CLINIC_QUICK_TAB = ['강남', '분당', '해운대', '제주'];
+  function newClinicState() {
+    return {
+      mode: 'idle',      // 'idle' | 'night' | 'search' | 'nearby'
+      q: '',
+      draft: '',
+      origin: null,      // { lat, lng } — 마지막으로 확인한 내 위치
+      items: [],
+      total: 0,
+      nightCount: 0,
+      loading: false,
+      message: '',
+      seq: 0,
+      loaded: false,
+      kind: 'pediatric'  // 'pediatric' | 'dental' (영유아·치아검진 탭에서만 전환)
+    };
+  }
+  const clinicState = newClinicState();      // 병원·체온 — 주변 소아과
+  const vaxClinicState = newClinicState();   // 필수예방접종 — 근처 예방접종 소아과
+  const chkClinicState = newClinicState();   // 영유아·치아검진 — 근처 검진 병원(소아과 ↔ 치과)
+  const CLINIC_CTX = {
+    hospital: { state: clinicState, id: 'clinic', actCtx: '', quick: CLINIC_QUICK, fixedKind: 'pediatric' },
+    vax: { state: vaxClinicState, id: 'vaxClinic', actCtx: 'vax', quick: CLINIC_QUICK_TAB, fixedKind: 'pediatric' },
+    chk: { state: chkClinicState, id: 'chkClinic', actCtx: 'chk', quick: CLINIC_QUICK_TAB, fixedKind: '' }
   };
 
   const SHOP = {
@@ -3113,8 +3126,28 @@
   }
 
   /* =========================================================
-     🏥 주변 소아과 — 실제 병원 데이터(/api/clinics) 연동
+     🏥 주변 소아과 · 치과 — 실제 병원 데이터(/api/clinics) 연동
      ========================================================= */
+  function clinicCtx(key) { return CLINIC_CTX[key] || CLINIC_CTX.hospital; }
+  function clinicActCtx(el) {
+    const c = el && el.dataset ? el.dataset.ctx : '';
+    return (c === 'vax' || c === 'chk') ? c : 'hospital';
+  }
+  function clinicKeyByInputId(id) {
+    if (id === 'vaxClinicQuery') return 'vax';
+    if (id === 'chkClinicQuery') return 'chk';
+    return 'hospital';
+  }
+  function clinicKindOf(key) {
+    const c = clinicCtx(key);
+    return c.fixedKind || c.state.kind || 'pediatric';
+  }
+  function clinicNoun(key) {
+    return clinicKindOf(key) === 'dental' ? '치과' : '소아과';
+  }
+  function clinicNameWord(key) {
+    return key === 'hospital' ? '병원' : clinicNoun(key);
+  }
   function clinicTelHref(tel) {
     return 'tel:' + String(tel || '').replace(/[^\d+]/g, '');
   }
@@ -3129,7 +3162,9 @@
   }
   function clinicCardHtml(c) {
     const dist = fmtClinicDist(c.distanceKm);
-    const badge = c.night ? '<span class="clinic-badge is-night">🌙 달빛어린이병원</span>' : '';
+    let badge = '';
+    if (c.night) badge = '<span class="clinic-badge is-night">🌙 달빛어린이병원</span>';
+    else if (c.type === '치과병원') badge = '<span class="clinic-badge is-type">🏥 치과병원</span>';
     const metaBits = ['<span class="clinic-tel-txt">☎ ' + esc(c.tel) + '</span>'];
     if (dist) metaBits.push('<span class="clinic-dist">' + esc(dist) + '</span>');
     return '<li class="clinic-card' + (c.night ? ' is-night' : '') + '">' +
@@ -3145,37 +3180,45 @@
         '</div>' +
       '</li>';
   }
-  function clinicStatusHtml() {
-    if (clinicState.loading) return '<span class="clinic-loading">불러오는 중…</span>';
-    if (clinicState.message) return esc(clinicState.message);
-    if (clinicState.mode === 'nearby') return '내 위치 기준 가까운 순 ' + clinicState.items.length + '곳';
-    if (clinicState.mode === 'search') {
-      return "'" + esc(clinicState.q) + "' 검색 결과 " + clinicState.items.length + '곳' +
-        (clinicState.total > clinicState.items.length ? ' (전체 ' + clinicState.total.toLocaleString() + '곳)' : '');
+  function clinicStatusHtml(key) {
+    const st = clinicCtx(key).state;
+    const noun = clinicNoun(key);
+    if (st.loading) return '<span class="clinic-loading">불러오는 중…</span>';
+    if (st.message) return esc(st.message);
+    if (st.mode === 'nearby') return '내 위치 기준 가까운 순 ' + st.items.length + '곳';
+    if (st.mode === 'search') {
+      return "'" + esc(st.q) + "' 검색 결과 " + st.items.length + '곳' +
+        (st.total > st.items.length ? ' (전체 ' + st.total.toLocaleString() + '곳)' : '');
     }
-    if (clinicState.mode === 'night') {
-      return '🌙 달빛어린이병원 · 야간·휴일 진료 ' + clinicState.items.length + '곳' +
-        (clinicState.total > clinicState.items.length ? ' (전국 ' + clinicState.total + '곳)' : '');
+    if (st.mode === 'night') {
+      return '🌙 달빛어린이병원 · 야간·휴일 진료 ' + st.items.length + '곳' +
+        (st.total > st.items.length ? ' (전국 ' + st.total + '곳)' : '');
     }
-    return '내 위치를 누르거나 구·동 이름으로 검색해 보세요';
+    if (key === 'hospital') return '내 위치를 누르거나 구·동 이름으로 검색해 보세요';
+    return '내 위치를 누르거나 구·동 이름으로 검색해 보면 가까운 ' + noun + '를 찾아 드려요';
   }
-  function clinicResultsHtml() {
-    if (clinicState.loading || clinicState.message) return '';
-    if (!clinicState.items.length) return '<li class="clinic-empty">검색 결과가 없어요 · 구·동 이름이나 병원 이름을 바꿔 검색해 보세요 (예: 강남, 판교, 해운대, 달빛)</li>';
-    return clinicState.items.map(clinicCardHtml).join('');
+  function clinicResultsHtml(key) {
+    const st = clinicCtx(key).state;
+    if (st.loading || st.message) return '';
+    if (!st.items.length) {
+      return '<li class="clinic-empty">검색 결과가 없어요 · 구·동 이름이나 ' + clinicNameWord(key) + ' 이름을 바꿔 검색해 보세요 (예: 강남, 판교, 해운대' + (key === 'hospital' ? ', 달빛' : '') + ')</li>';
+    }
+    return st.items.map(clinicCardHtml).join('');
   }
-  function clinicPaint() {
-    const st = document.getElementById('clinicStatus');
-    if (st) st.innerHTML = clinicStatusHtml();
-    const list = document.getElementById('clinicList');
-    if (list) list.innerHTML = clinicResultsHtml();
+  function clinicPaint(key) {
+    const cid = clinicCtx(key).id;
+    const st = document.getElementById(cid + 'Status');
+    if (st) st.innerHTML = clinicStatusHtml(key);
+    const list = document.getElementById(cid + 'List');
+    if (list) list.innerHTML = clinicResultsHtml(key);
   }
-  function clinicRequest(params) {
-    clinicState.seq += 1;
-    const seq = clinicState.seq;
-    clinicState.loading = true;
-    clinicState.message = '';
-    clinicPaint();
+  function clinicRequest(key, params) {
+    const st = clinicCtx(key).state;
+    st.seq += 1;
+    const seq = st.seq;
+    st.loading = true;
+    st.message = '';
+    clinicPaint(key);
     const qs = new URLSearchParams();
     if (params.lat != null && params.lng != null) {
       qs.set('lat', String(Math.round(params.lat * 1e6) / 1e6));
@@ -3183,25 +3226,26 @@
     }
     if (params.q) qs.set('q', params.q);
     qs.set('limit', String(params.limit || 20));
+    if (clinicKindOf(key) === 'dental') qs.set('kind', 'dental');
     return fetch('/api/clinics?' + qs.toString(), { headers: { Accept: 'application/json' } })
       .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
       .then(function (r) {
-        if (seq !== clinicState.seq) return;
+        if (seq !== st.seq) return;
         if (!r.ok || !r.body || !r.body.ok) throw new Error((r.body && r.body.error) || '목록을 불러오지 못했어요');
-        clinicState.loading = false;
-        clinicState.items = Array.isArray(r.body.items) ? r.body.items : [];
-        clinicState.total = Number(r.body.total) || clinicState.items.length;
-        clinicState.nightCount = Number(r.body.nightCount) || 0;
-        clinicState.loaded = true;
-        clinicPaint();
+        st.loading = false;
+        st.items = Array.isArray(r.body.items) ? r.body.items : [];
+        st.total = Number(r.body.total) || st.items.length;
+        st.nightCount = Number(r.body.nightCount) || 0;
+        st.loaded = true;
+        clinicPaint(key);
       })
       .catch(function (err) {
-        if (seq !== clinicState.seq) return;
-        clinicState.loading = false;
-        clinicState.items = [];
-        clinicState.total = 0;
-        clinicState.message = ((err && err.message) ? err.message : '목록을 불러오지 못했어요') + ' · 잠시 후 다시 시도해 주세요.';
-        clinicPaint();
+        if (seq !== st.seq) return;
+        st.loading = false;
+        st.items = [];
+        st.total = 0;
+        st.message = ((err && err.message) ? err.message : '목록을 불러오지 못했어요') + ' · 잠시 후 다시 시도해 주세요.';
+        clinicPaint(key);
       });
   }
   function loadClinicsNight() {
@@ -3210,61 +3254,64 @@
     clinicState.draft = CLINIC_DEFAULT_Q;
     const p = { q: CLINIC_DEFAULT_Q, limit: 12 };
     if (clinicState.origin) { p.lat = clinicState.origin.lat; p.lng = clinicState.origin.lng; }
-    return clinicRequest(p);
+    return clinicRequest('hospital', p);
   }
-  function loadClinicsSearch(raw) {
-    const q = String(raw == null ? clinicState.draft : raw).trim();
+  function loadClinicsSearch(key, raw) {
+    const st = clinicCtx(key).state;
+    const q = String(raw == null ? st.draft : raw).trim();
     if (!q) {
-      clinicState.message = '구·동 이름이나 병원 이름을 입력해 주세요 (예: 강남, 판교, 해운대)';
-      clinicPaint();
-      const inp = document.getElementById('clinicQuery');
+      st.message = '구·동 이름이나 ' + clinicNameWord(key) + ' 이름을 입력해 주세요 (예: 강남, 판교, 해운대)';
+      clinicPaint(key);
+      const inp = document.getElementById(clinicCtx(key).id + 'Query');
       if (inp) inp.focus();
       return Promise.resolve();
     }
-    clinicState.mode = 'search';
-    clinicState.q = q;
-    clinicState.draft = q;
+    st.mode = 'search';
+    st.q = q;
+    st.draft = q;
     const p = { q: q, limit: 20 };
-    if (clinicState.origin) { p.lat = clinicState.origin.lat; p.lng = clinicState.origin.lng; }
-    return clinicRequest(p);
+    if (st.origin) { p.lat = st.origin.lat; p.lng = st.origin.lng; }
+    return clinicRequest(key, p);
   }
-  function loadClinicsNearby() {
-    clinicState.mode = 'nearby';
-    clinicState.q = '';
-    clinicState.draft = '';
-    const qi = document.getElementById('clinicQuery');
+  function loadClinicsNearby(key) {
+    const st = clinicCtx(key).state;
+    const qid = clinicCtx(key).id + 'Query';
+    st.mode = 'nearby';
+    st.q = '';
+    st.draft = '';
+    const qi = document.getElementById(qid);
     if (qi) qi.value = '';
     if (!navigator.geolocation) {
-      clinicState.loading = false;
-      clinicState.message = '이 기기에서는 위치를 쓸 수 없어요 · 구·동 이름으로 검색하면 바로 찾을 수 있어요';
-      clinicPaint();
-      const inp = document.getElementById('clinicQuery');
+      st.loading = false;
+      st.message = '이 기기에서는 위치를 쓸 수 없어요 · 구·동 이름으로 검색하면 바로 찾을 수 있어요';
+      clinicPaint(key);
+      const inp = document.getElementById(qid);
       if (inp) inp.focus();
       return;
     }
-    clinicState.seq += 1;
-    const seq = clinicState.seq;
-    clinicState.loading = true;
-    clinicState.message = '';
-    clinicPaint();
+    st.seq += 1;
+    const seq = st.seq;
+    st.loading = true;
+    st.message = '';
+    clinicPaint(key);
     navigator.geolocation.getCurrentPosition(
       function (pos) {
-        if (seq !== clinicState.seq) return;
-        clinicState.origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        clinicState.loading = false;
-        clinicRequest({ lat: clinicState.origin.lat, lng: clinicState.origin.lng, limit: 20 });
+        if (seq !== st.seq) return;
+        st.origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        st.loading = false;
+        clinicRequest(key, { lat: st.origin.lat, lng: st.origin.lng, limit: 20 });
       },
       function (err) {
-        if (seq !== clinicState.seq) return;
-        clinicState.loading = false;
-        clinicState.items = [];
-        clinicState.total = 0;
-        if (err && err.code === 1) clinicState.message = '위치 권한이 꺼져 있어요 · 아래 검색창에 구·동 이름을 넣으면 바로 찾을 수 있어요 (예: 강남, 분당)';
-        else if (err && err.code === 2) clinicState.message = '지금은 위치를 확인할 수 없어요 · 구·동 이름으로 검색해 주세요';
-        else if (err && err.code === 3) clinicState.message = '위치 확인이 오래 걸리고 있어요 · 다시 눌러 주거나 구·동 이름으로 검색해 주세요';
-        else clinicState.message = '위치를 가져오지 못했어요 · 구·동 이름으로 검색해 주세요';
-        clinicPaint();
-        const inp = document.getElementById('clinicQuery');
+        if (seq !== st.seq) return;
+        st.loading = false;
+        st.items = [];
+        st.total = 0;
+        if (err && err.code === 1) st.message = '위치 권한이 꺼져 있어요 · 아래 검색창에 구·동 이름을 넣으면 바로 찾을 수 있어요 (예: 강남, 분당)';
+        else if (err && err.code === 2) st.message = '지금은 위치를 확인할 수 없어요 · 구·동 이름으로 검색해 주세요';
+        else if (err && err.code === 3) st.message = '위치 확인이 오래 걸리고 있어요 · 다시 눌러 주거나 구·동 이름으로 검색해 주세요';
+        else st.message = '위치를 가져오지 못했어요 · 구·동 이름으로 검색해 주세요';
+        clinicPaint(key);
+        const inp = document.getElementById(qid);
         if (inp) inp.focus();
       },
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
@@ -3274,25 +3321,70 @@
     if (clinicState.loading || clinicState.loaded) return;
     if (clinicState.mode === 'idle') loadClinicsNight();
   }
-  function clinicSectionHtml() {
-    const quick = CLINIC_QUICK.map(function (q) {
-      const pressed = (clinicState.mode === 'night' && q === '달빛') || (clinicState.mode === 'search' && clinicState.q === q);
-      return '<button type="button" class="clinic-quick' + (q === '달빛' ? ' is-night' : '') + '" data-act="clinic-quick" data-q="' + esc(q) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '">' + (q === '달빛' ? '🌙 달빛어린이병원' : esc(q)) + '</button>';
+  function clinicCtxAttr(key) {
+    const ac = clinicCtx(key).actCtx;
+    return ac ? ' data-ctx="' + ac + '"' : '';
+  }
+  function chkClinicKindTabsHtml() {
+    const kind = clinicKindOf('chk');
+    return '<div class="chk-tabs clinic-kind-tabs" role="tablist" aria-label="검진 병원 종류 선택">' +
+        '<button type="button" role="tab" class="chk-tab' + (kind !== 'dental' ? ' is-active' : '') + '" aria-selected="' + (kind !== 'dental') + '" data-act="chk-clinic-kind" data-kind="pediatric">🩺 영유아검진 소아과</button>' +
+        '<button type="button" role="tab" class="chk-tab' + (kind === 'dental' ? ' is-active' : '') + '" aria-selected="' + (kind === 'dental') + '" data-act="chk-clinic-kind" data-kind="dental">🦷 치아검진 치과</button>' +
+      '</div>';
+  }
+  function clinicHeadingHtml(key) {
+    if (key === 'vax') return '💉 근처 예방접종 소아과 찾기 <span>실제 병원 정보</span>';
+    if (key === 'chk') return '🏥 근처 검진 병원 찾기 <span>' + (clinicKindOf('chk') === 'dental' ? '🦷 치과 · 실제 병원 정보' : '🩺 소아과 · 실제 병원 정보') + '</span>';
+    return '주변 소아과 <span>실제 병원 정보</span>';
+  }
+  function clinicSourceHtml(key) {
+    if (key === 'vax') return '건강보험심사평가원 전국 병의원 현황(2026.6) 기준 실제 소아청소년과 정보예요. 예방접종 백신 보유(위탁의료기관 지정)·접종 가능 시간은 방문 전 전화로 꼭 확인하세요.';
+    if (key === 'chk') return '건강보험심사평가원 전국 병의원 현황(2026.6 소아청소년과 · 2026.9 치과의원·치과병원) 기준 실제 병원 정보예요. 영유아 검진 지정기관 여부·예약 가능 시간은 방문 전 전화나 네이버로 확인하세요.';
+    return '건강보험심사평가원 전국 병의원 현황(2026.6) · E-Gen 달빛어린이병원(2026.11) 기준 실제 병원 정보예요. 운영 시간·전화번호는 바뀔 수 있으니 방문 전 전화로 확인하세요.';
+  }
+  function clinicSectionHtml(key) {
+    key = key || 'hospital';
+    const ctx = clinicCtx(key);
+    const st = ctx.state;
+    const id = ctx.id;
+    const noun = clinicNoun(key);
+    const attr = clinicCtxAttr(key);
+    const quickItems = (key === 'chk' && clinicKindOf('chk') === 'dental') ? ctx.quick.concat(['소아치과']) : ctx.quick;
+    const quick = quickItems.map(function (q) {
+      const pressed = (st.mode === 'night' && q === '달빛') || (st.mode === 'search' && st.q === q);
+      return '<button type="button" class="clinic-quick' + (q === '달빛' ? ' is-night' : '') + '" data-act="clinic-quick"' + attr + ' data-q="' + esc(q) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '">' + (q === '달빛' ? '🌙 달빛어린이병원' : esc(q)) + '</button>';
     }).join('');
-    return '<section class="clinic-sec" id="clinicSec" aria-label="주변 소아과 찾기">' +
-        '<h3 class="sect-title">주변 소아과 <span>실제 병원 정보</span></h3>' +
+    const aria = key === 'vax' ? '근처 예방접종 소아과 찾기' : (key === 'chk' ? '근처 검진 병원 찾기' : '주변 소아과 찾기');
+    return '<section class="clinic-sec' + (key === 'hospital' ? '' : ' clinic-sec-tab') + '" id="' + id + 'Sec" aria-label="' + esc(aria) + '">' +
+        '<h3 class="sect-title">' + clinicHeadingHtml(key) + '</h3>' +
+        (key === 'chk' ? chkClinicKindTabsHtml() : '') +
         '<div class="clinic-tools">' +
-          '<button type="button" class="btn btn-primary btn-block clinic-locate-btn" data-act="clinic-locate">📍 내 위치로 주변 소아과 찾기</button>' +
+          '<button type="button" class="btn btn-primary btn-block clinic-locate-btn" data-act="clinic-locate"' + attr + '>📍 내 위치로 주변 ' + noun + ' 찾기</button>' +
           '<div class="clinic-search">' +
-            '<input type="search" id="clinicQuery" class="clinic-input" value="' + esc(clinicState.draft) + '" placeholder="구·동 이름으로 찾기 (예: 강남, 판교, 해운대)" aria-label="지역·동네·병원명으로 소아과 찾기" autocomplete="off" enterkeyhint="search">' +
-            '<button type="button" class="btn btn-soft clinic-search-btn" data-act="clinic-search" aria-label="소아과 검색"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><span>찾기</span></button>' +
+            '<input type="search" id="' + id + 'Query" class="clinic-input" value="' + esc(st.draft) + '" placeholder="구·동 이름으로 찾기 (예: 강남, 판교, 해운대)" aria-label="' + esc('지역·동네·' + (noun === '치과' ? '치과명' : '병원명') + '으로 ' + noun + ' 찾기') + '" autocomplete="off" enterkeyhint="search">' +
+            '<button type="button" class="btn btn-soft clinic-search-btn" data-act="clinic-search"' + attr + ' aria-label="' + esc(noun + ' 검색') + '"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><span>찾기</span></button>' +
           '</div>' +
           '<div class="clinic-quick-row" role="group" aria-label="빠른 검색">' + quick + '</div>' +
         '</div>' +
-        '<p class="clinic-status" id="clinicStatus" role="status" aria-live="polite">' + clinicStatusHtml() + '</p>' +
-        '<ul class="clinic-list" id="clinicList">' + clinicResultsHtml() + '</ul>' +
-        '<p class="fine clinic-source">건강보험심사평가원 전국 병의원 현황(2026.6) · E-Gen 달빛어린이병원(2026.11) 기준 실제 병원 정보예요. 운영 시간·전화번호는 바뀔 수 있으니 방문 전 전화로 확인하세요.</p>' +
+        '<p class="clinic-status" id="' + id + 'Status" role="status" aria-live="polite">' + clinicStatusHtml(key) + '</p>' +
+        '<ul class="clinic-list" id="' + id + 'List">' + clinicResultsHtml(key) + '</ul>' +
+        '<p class="fine clinic-source">' + esc(clinicSourceHtml(key)) + '</p>' +
       '</section>';
+  }
+  function chkClinicSetKind(kind) {
+    const k = kind === 'dental' ? 'dental' : 'pediatric';
+    if (chkClinicState.kind === k) return false;
+    chkClinicState.kind = k;
+    chkClinicState.seq += 1;
+    chkClinicState.items = [];
+    chkClinicState.total = 0;
+    chkClinicState.loaded = false;
+    chkClinicState.loading = false;
+    chkClinicState.message = '';
+    chkClinicState.mode = 'idle';
+    chkClinicState.q = '';
+    chkClinicState.draft = '';
+    return true;
   }
 
   function cartCount() {
@@ -6876,6 +6968,7 @@
         '<h3 class="sect-title">영유아 구강(치아)검진 <span>1~4차 · 완료 ' + doneN + '/' + items.length + '</span></h3>' +
         '<ul class="vax-list">' + items.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
         '<p class="fine">영유아 구강검진은 생후 18개월 이후 30개월마다 이어서 받아요 · 정확한 검진 가능 기간과 비용은 국민건강보험공단·치과에서 확인해 주세요.</p>' +
+        clinicSectionHtml('chk') +
         '</div>';
     }
     return checkupSubTabsHtml() + paneStart +
@@ -6885,6 +6978,7 @@
       '<h3 class="sect-title">영유아 건강검진 <span>1~8차 · 완료 ' + doneN + '/' + items.length + '</span></h3>' +
       '<ul class="vax-list">' + items.map(function (x) { return checkupRowHtml(x, nowT); }).join('') + '</ul>' +
       '<p class="fine">영유아 건강검진은 국가 건강검진으로 권장 시기에 맞춰 받아요 · 정확한 검진 가능 기간과 문진표는 국민건강보험공단·소아과에서 확인해 주세요.</p>' +
+      clinicSectionHtml('chk') +
       '</div>';
   }
 
@@ -6940,7 +7034,8 @@
       vaxRemindCardHtml(now) +
       '<div class="filter-row vax-tabs" role="group" aria-label="예방접종 목록 필터">' + chips + '</div>' +
       body +
-      '<p class="fine">질병관리청 국가필수예방접종(NIP) 표준예방접종 일정 기준이에요 · 아이마다 접종 시기와 백신 종류(혼합백신 · RV1/RV5 · 일본뇌염 불활성화/약독화)는 소아과에서 확인해 주세요.</p>';
+      '<p class="fine">질병관리청 국가필수예방접종(NIP) 표준예방접종 일정 기준이에요 · 아이마다 접종 시기와 백신 종류(혼합백신 · RV1/RV5 · 일본뇌염 불활성화/약독화)는 소아과에서 확인해 주세요.</p>' +
+      clinicSectionHtml('vax');
   }
 
   function buildCheckupGuide(stage, now) {
@@ -8204,7 +8299,7 @@
   function openPanel(widgetKey) {
     clearTabResetArm();
     lastOpenTile = widgetKey;
-    if (widgetKey === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; widgetKey = 'vaccine'; }
+    if (widgetKey === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; chkClinicSetKind('pediatric'); widgetKey = 'vaccine'; }
     else if (widgetKey === 'vaccine') { vaxFolder = 'vax'; }
     openWidget = widgetKey;
     activeQ = null;
@@ -8265,7 +8360,7 @@
   function switchWidget(key) {
     clearTabResetArm();
     const tileKey = key;
-    if (key === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; key = 'vaccine'; }
+    if (key === 'checkup') { vaxFolder = 'checkup'; checkupTab = 'health'; chkClinicSetKind('pediatric'); key = 'vaccine'; }
     else if (key === 'vaccine') { vaxFolder = 'vax'; }
     if (!WIDGETS[key]) return;
     const pm = $('#photoModal');
@@ -9294,8 +9389,8 @@
       } else if (t.id === 'coachInput') {
         coachDraft = t.value;
         updateCoachLive();
-      } else if (t.id === 'clinicQuery') {
-        clinicState.draft = t.value;
+      } else if (t.id === 'clinicQuery' || t.id === 'vaxClinicQuery' || t.id === 'chkClinicQuery') {
+        clinicCtx(clinicKeyByInputId(t.id)).state.draft = t.value;
       } else if (t.getAttribute && t.getAttribute('data-food-field')) {
         const fd = foodDraftState();
         fd[t.getAttribute('data-food-field')] = t.value;
@@ -9314,9 +9409,9 @@
         e.preventDefault();
         submitCoachInput();
       }
-      if (e.target && e.target.id === 'clinicQuery' && e.key === 'Enter') {
+      if (e.target && (e.target.id === 'clinicQuery' || e.target.id === 'vaxClinicQuery' || e.target.id === 'chkClinicQuery') && e.key === 'Enter') {
         e.preventDefault();
-        loadClinicsSearch(e.target.value);
+        loadClinicsSearch(clinicKeyByInputId(e.target.id), e.target.value);
       }
       if (e.target && e.target.id === 'foodIngCustom' && e.key === 'Enter') {
         e.preventDefault();
@@ -9433,20 +9528,37 @@
       let msg = null;
       let keepScroll = true;
 
-      /* ---- 🏥 주변 소아과: 내 위치 · 지역 검색 · 빠른 검색 ---- */
-      if (act === 'clinic-locate') { loadClinicsNearby(); return; }
+      /* ---- 🏥 주변 소아과 · 치과: 내 위치 · 지역 검색 · 빠른 검색 ---- */
+      if (act === 'clinic-locate') { loadClinicsNearby(clinicActCtx(el)); return; }
       if (act === 'clinic-search') {
-        const inp = document.getElementById('clinicQuery');
-        loadClinicsSearch(inp ? inp.value : clinicState.draft);
+        const ck1 = clinicActCtx(el);
+        const ctx1 = clinicCtx(ck1);
+        const inp = document.getElementById(ctx1.id + 'Query');
+        loadClinicsSearch(ck1, inp ? inp.value : ctx1.state.draft);
         return;
       }
       if (act === 'clinic-quick') {
+        const ck2 = clinicActCtx(el);
+        const ctx2 = clinicCtx(ck2);
         const qq = el.dataset.q || '';
-        clinicState.draft = qq;
-        const inp = document.getElementById('clinicQuery');
+        ctx2.state.draft = qq;
+        const inp = document.getElementById(ctx2.id + 'Query');
         if (inp) inp.value = qq;
         if (qq === '달빛') loadClinicsNight();
-        else loadClinicsSearch(qq);
+        else loadClinicsSearch(ck2, qq);
+        return;
+      }
+      if (act === 'chk-clinic-kind') {
+        const kind = el.dataset.kind === 'dental' ? 'dental' : 'pediatric';
+        if (chkClinicState.kind !== kind) {
+          const prevMode = chkClinicState.mode, prevQ = chkClinicState.q;
+          chkClinicSetKind(kind);
+          renderPanel();
+          restoreFocus('[data-act="chk-clinic-kind"][data-kind="' + kind + '"]');
+          toast(kind === 'dental' ? '🦷 치아검진 치과로 바꿨어요' : '🩺 영유아검진 소아과로 바꿨어요');
+          if (prevMode === 'nearby' && chkClinicState.origin) loadClinicsNearby('chk');
+          else if (prevMode === 'search' && prevQ) loadClinicsSearch('chk', prevQ);
+        }
         return;
       }
 
@@ -9623,10 +9735,16 @@
         const t = el.dataset.tab === 'oral' ? 'oral' : 'health';
         if (checkupTab !== t) {
           checkupTab = t;
+          const prevMode = chkClinicState.mode, prevQ = chkClinicState.q;
+          const kindChanged = chkClinicSetKind(t === 'oral' ? 'dental' : 'pediatric');
           renderPanel({ resetScroll: true });
           const a1 = $('#paneAction'); if (a1) a1.scrollTop = 0;
           const sc1 = coachScrollEl(); if (sc1) sc1.scrollTop = 0; else { const g1 = $('#paneGuideBody'); if (g1) g1.scrollTop = 0; }
           restoreFocus('[data-act="checkup-tab"][data-tab="' + checkupTab + '"]');
+          if (kindChanged) {
+            if (prevMode === 'nearby' && chkClinicState.origin) loadClinicsNearby('chk');
+            else if (prevMode === 'search' && prevQ) loadClinicsSearch('chk', prevQ);
+          }
         }
         return;
       }
@@ -9634,7 +9752,7 @@
         const f = el.dataset.folder === 'checkup' ? 'checkup' : 'vax';
         if (vaxFolder !== f) {
           vaxFolder = f;
-          if (f === 'checkup') checkupTab = 'health';
+          if (f === 'checkup') { checkupTab = 'health'; chkClinicSetKind('pediatric'); }
           renderPanel({ resetScroll: true });
           const a0 = $('#paneAction'); if (a0) a0.scrollTop = 0;
           const sc0 = coachScrollEl(); if (sc0) sc0.scrollTop = 0; else { const g0 = $('#paneGuideBody'); if (g0) g0.scrollTop = 0; }

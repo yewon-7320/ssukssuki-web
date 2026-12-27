@@ -1306,6 +1306,10 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .clinic-actions { display: flex; gap: 6px; }
 .clinic-actions .btn { flex: 1 1 0; min-height: 44px; padding: 0 10px; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
 .clinic-source { margin-top: 10px; }
+.clinic-sec-tab { margin-top: 22px; padding-top: 4px; border-top: 1px dashed var(--line-2); }
+.clinic-sec-tab .sect-title { margin-top: 16px; }
+.clinic-kind-tabs { margin: 0 0 10px; }
+.clinic-badge.is-type { background: var(--sage-soft); color: var(--sage-ink); }
 
 /* ---------- Shopping · MZ lookbook ---------- */
 .trend-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }

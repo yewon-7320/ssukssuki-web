@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import clinicData from "@/data/clinics.json";
+import dentalClinicData from "@/data/dental-clinics.json";
 import { jsonError } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -29,19 +30,47 @@ type ClinicDataset = {
   clinics: ClinicRecord[];
 };
 
-const dataset = clinicData as unknown as ClinicDataset;
-const CLINICS: ClinicRecord[] = dataset.clinics;
+type ClinicKind = "pediatric" | "dental";
 
-// 검색용 사전 인덱스(병원명 + 주소 + 시도/시군구/동) — 요청마다 문자열을 다시 합치지 않는다.
-const HAYSTACK: string[] = CLINICS.map((c) =>
-  `${c.name} ${c.addr} ${c.sido} ${c.sgg} ${c.dong}`.replace(/\s+/g, " ").toLowerCase()
-);
-// 이름이 아닌 '지역(주소·시도·시군구·동)'만으로 매칭되는지 판별하는 인덱스
-const LOCATION_HAYSTACK: string[] = CLINICS.map((c) =>
-  `${c.addr} ${c.sido} ${c.sgg} ${c.dong}`.replace(/\s+/g, " ").toLowerCase()
-);
-// 행정구역(시도·시군구·동) 이름에 직접 매칭되는지 판별하는 인덱스 (예: '강남' → 강남구)
-const REGION_HAYSTACK: string[] = CLINICS.map((c) => `${c.sido} ${c.sgg} ${c.dong}`.toLowerCase());
+type ClinicIndex = {
+  dataset: ClinicDataset;
+  clinics: ClinicRecord[];
+  // 검색용 사전 인덱스(병원명 + 주소 + 시도/시군구/동) — 요청마다 문자열을 다시 합치지 않는다.
+  haystack: string[];
+  // 이름이 아닌 '지역(주소·시도·시군구·동)'만으로 매칭되는지 판별하는 인덱스
+  locHaystack: string[];
+  // 행정구역(시도·시군구·동) 이름에 직접 매칭되는지 판별하는 인덱스 (예: '강남' → 강남구)
+  regHaystack: string[];
+  // 상위 행정구역(시도·시군구)에 직접 매칭되는지 판별하는 인덱스 (예: '강남' → 강남구 O, 진주시 강남동 X)
+  upperHaystack: string[];
+};
+
+function buildIndex(raw: unknown): ClinicIndex {
+  const dataset = raw as ClinicDataset;
+  const clinics = dataset.clinics;
+  return {
+    dataset,
+    clinics,
+    haystack: clinics.map((c) =>
+      `${c.name} ${c.addr} ${c.sido} ${c.sgg} ${c.dong}`.replace(/\s+/g, " ").toLowerCase()
+    ),
+    locHaystack: clinics.map((c) =>
+      `${c.addr} ${c.sido} ${c.sgg} ${c.dong}`.replace(/\s+/g, " ").toLowerCase()
+    ),
+    regHaystack: clinics.map((c) => `${c.sido} ${c.sgg} ${c.dong}`.toLowerCase()),
+    upperHaystack: clinics.map((c) => `${c.sido} ${c.sgg}`.toLowerCase()),
+  };
+}
+
+// 소아청소년과(2,507곳 · HIRA 2026.6 + E-Gen 달빛어린이병원) — 모듈 로드 시 바로 인덱싱
+const PEDIATRIC: ClinicIndex = buildIndex(clinicData as unknown as ClinicDataset);
+
+// 치과의원·치과병원(19,572곳 · HIRA 2026.9 원본) — 치과 요청이 처음 들어올 때 한 번만 인덱싱
+let dentalIndexCache: ClinicIndex | null = null;
+function getDentalIndex(): ClinicIndex {
+  if (!dentalIndexCache) dentalIndexCache = buildIndex(dentalClinicData as unknown as ClinicDataset);
+  return dentalIndexCache;
+}
 
 // '달빛'·'야간'은 야간·휴일 진료(달빛어린이병원) 필터 토큰으로 쓴다.
 const NIGHT_TOKENS = new Set([
@@ -57,7 +86,16 @@ const NIGHT_TOKENS = new Set([
 ]);
 
 // 모든 항목이 소아청소년과라서 의미가 없는 일반어는 검색 토큰에서 건너뛴다.
-const GENERIC_TOKENS = new Set(["소아과", "소아청소년과", "소아", "어린이", "병원", "의원", "진료"]);
+const GENERIC_TOKENS_PEDIATRIC = new Set(["소아과", "소아청소년과", "소아", "어린이", "병원", "의원", "진료"]);
+// 치과 데이터는 모든 항목이 치과라서 '치과' 계열 일반어도 검색 토큰에서 건너뛴다.
+// ('소아치과'는 이름에 넣은 소아치과 전문 치과를 찾는 검색어라 일반어에서 빼 둔다.)
+const GENERIC_TOKENS_DENTAL = new Set([
+  ...GENERIC_TOKENS_PEDIATRIC,
+  "치과",
+  "치과의원",
+  "치과병원",
+  "치과진료",
+]);
 
 function toRad(deg: number) {
   return (deg * Math.PI) / 180;
@@ -83,6 +121,20 @@ function parseCoord(value: string | null): number | null {
 export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
+
+    // ---------- 데이터 종류: pediatric(기본 · 소아청소년과) | dental(치과 · 소아치과) ----------
+    const kindRaw = (sp.get("kind") || "pediatric").trim().toLowerCase();
+    if (kindRaw !== "pediatric" && kindRaw !== "dental") {
+      return jsonError("kind는 pediatric 또는 dental만 지원해요.", 400);
+    }
+    const kind: ClinicKind = kindRaw;
+    const index = kind === "dental" ? getDentalIndex() : PEDIATRIC;
+    const CLINICS = index.clinics;
+    const HAYSTACK = index.haystack;
+    const LOCATION_HAYSTACK = index.locHaystack;
+    const REGION_HAYSTACK = index.regHaystack;
+    const UPPER_HAYSTACK = index.upperHaystack;
+    const genericTokens = kind === "dental" ? GENERIC_TOKENS_DENTAL : GENERIC_TOKENS_PEDIATRIC;
 
     // ---------- 좌표 ----------
     const rawLat = parseCoord(sp.get("lat"));
@@ -112,7 +164,7 @@ export async function GET(request: NextRequest) {
           nightOnly = true;
           continue;
         }
-        if (GENERIC_TOKENS.has(tk)) continue;
+        if (genericTokens.has(tk)) continue;
         tokens.push(tk);
       }
     }
@@ -123,7 +175,8 @@ export async function GET(request: NextRequest) {
     const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(50, Math.max(1, Math.floor(limitRaw))) : 20;
 
     // ---------- 필터 ----------
-    // tier 0 = 시도·시군구·동 이름이 직접 일치, 1 = 주소에 일치, 2 = 병원 이름에만 일치
+    // tier 0 = 시도·시군구 이름이 직접 일치(예: '강남' → 강남구), 1 = 동·읍·면 이름이 일치(예: 진주시 강남동),
+    // 2 = 주소에 일치, 3 = 병원 이름에만 일치
     const matched: Array<{ i: number; tier: number }> = [];
     for (let i = 0; i < CLINICS.length; i++) {
       const c = CLINICS[i];
@@ -133,7 +186,9 @@ export async function GET(request: NextRequest) {
         const hay = HAYSTACK[i];
         const locHay = LOCATION_HAYSTACK[i];
         const regHay = REGION_HAYSTACK[i];
+        const upperHay = UPPER_HAYSTACK[i];
         let ok = true;
+        let inUpper = true;
         let inRegion = true;
         let inLocation = true;
         for (const tk of tokens) {
@@ -141,11 +196,12 @@ export async function GET(request: NextRequest) {
             ok = false;
             break;
           }
+          if (!upperHay.includes(tk)) inUpper = false;
           if (!regHay.includes(tk)) inRegion = false;
           if (!locHay.includes(tk)) inLocation = false;
         }
         if (!ok) continue;
-        tier = inRegion ? 0 : inLocation ? 1 : 2;
+        tier = inUpper ? 0 : inRegion ? 1 : inLocation ? 2 : 3;
       }
       matched.push({ i, tier });
     }
@@ -175,13 +231,14 @@ export async function GET(request: NextRequest) {
 
     const payload = {
       ok: true,
+      kind,
       query: { q, lat, lng, limit, nightOnly },
       count: items.length,
       total: matched.length,
       datasetCount: CLINICS.length,
-      nightCount: dataset.nightCount,
-      generatedAt: dataset.generatedAt,
-      sources: dataset.sources,
+      nightCount: index.dataset.nightCount,
+      generatedAt: index.dataset.generatedAt,
+      sources: index.dataset.sources,
       items,
     };
 
@@ -194,7 +251,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("[clinics]", error);
     return jsonError(
-      error instanceof Error ? error.message : "소아과 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+      error instanceof Error ? error.message : "병원 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
       500
     );
   }
