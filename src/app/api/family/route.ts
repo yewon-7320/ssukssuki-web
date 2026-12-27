@@ -3,6 +3,7 @@ import {
   createFamily,
   getSnapshot,
   joinFamily,
+  resetFamilyRecords,
   storageMode,
 } from "@/lib/family-store";
 import type { ChildInput, InitialLogInput, InitialVaxInput } from "@/lib/types";
@@ -46,6 +47,16 @@ export async function POST(request: Request) {
         family: result.family,
         member: result.member,
         snapshot: result.snapshot,
+      });
+    }
+
+    /* 🧹 내 아이로 재설정 — 가족 공간에 동기화된 모든 기록을 서버에서도 비운다 */
+    if (action === "reset-records") {
+      const result = await resetFamilyRecords(String(body.code || ""));
+      return jsonOk({
+        storage: result.storage,
+        mode: result.storage === "memory" ? "demo" : "live",
+        deleted: { logs: result.logs, vaccinations: result.vaccinations, photos: result.photos },
       });
     }
 

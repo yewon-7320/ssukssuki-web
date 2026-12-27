@@ -180,7 +180,7 @@
         if (cur && cur.name) return cur.name;
       }
     } catch (e) { /* ignore */ }
-    return (lsRaw("bh_name") || "").trim() || "하늘이";
+    return (lsRaw("bh_name") || "").trim() || "신생아";
   }
   function fmtMembers() {
     return (state.members || []).map(function (m) {
@@ -283,7 +283,7 @@
         '<div class="cp-card">' +
           "<b>새 가족 공간 만들기</b>" +
           '<span class="cp-card-sub">지금 이 기기의 아이·기록·예방접종을 그대로 가져가서 6자리 초대 코드를 만들어요.</span>' +
-          '<label class="cf-field"><span class="cf-label">가족 공간 이름</span><input id="cfFamilyName" class="cf-input" type="text" maxlength="30" autocomplete="off" placeholder="예: 하늘이네 가족" value="' + esc(currentChildName() + "네 가족") + '"></label>' +
+          '<label class="cf-field"><span class="cf-label">가족 공간 이름</span><input id="cfFamilyName" class="cf-input" type="text" maxlength="30" autocomplete="off" placeholder="예: 우리 가족" value="' + esc(currentChildName() + "네 가족") + '"></label>' +
           '<button type="button" class="btn btn-primary btn-block" data-cloud-act="create-family"' + (modalBusy ? " disabled" : "") + '><svg class="ic" aria-hidden="true"><use href="#i-users"></use></svg>' + (modalBusy ? "만드는 중…" : "가족 공간 만들고 6자리 코드 받기") + "</button>" +
         "</div>" +
         '<div class="cp-card">' +
@@ -310,12 +310,13 @@
 
   /* ---------- local bundle for family creation ---------- */
   function defaultLocalChildren() {
-    var legacyName = ((lsRaw("bh_name") || "").trim().slice(0, 10)) || "하늘이";
-    var s = lsRaw("bh_stage");
-    var legacyStage = (s === "newborn" || s === "solids" || s === "toddler") ? s : "newborn";
+    var legacyName = ((lsRaw("bh_name") || "").trim().slice(0, 10)) || "신생아";
+    var rawStage = lsRaw("bh_stage");
+    var legacyStage = (rawStage === "newborn" || rawStage === "solids" || rawStage === "toddler") ? rawStage : "newborn";
+    var fresh = !((lsRaw("bh_name") || "").trim()) && !rawStage;
     return [
-      { id: "main", name: legacyName, stage: legacyStage, emoji: "🌙", color: "#5B6E58" },
-      { id: "sib1", name: "하랑이", stage: "toddler", emoji: "🌿", color: "#D96B4B" },
+      { id: "main", name: legacyName, stage: legacyStage, emoji: "🌙", color: "#5B6E58", birthDate: fresh ? dateFromDays(21) : "" },
+      { id: "sib1", name: "돌쟁이", stage: "toddler", emoji: "🌿", color: "#D96B4B", birthDate: fresh ? dateFromDays(395) : "" },
     ];
   }
   function localChildrenList() {
@@ -1308,6 +1309,33 @@
     }
   });
 
+  /* ---------- 🧹 내 아이로 재설정 — 가족 공간(서버)에 동기화된 기록도 모두 비운다 ---------- */
+  function resetFamilyRecords() {
+    synced = { logs: [], vax: [], photos: [], children: synced.children.slice(), posts: synced.posts.slice(), comments: synced.comments.slice() };
+    lastIds = {};
+    if (!state.family) {
+      /* 가족 공간에 연결되어 있지 않으면 동기화 장부 키도 남기지 않는다 */
+      lsRemoveRaw(SYNCED_KEY);
+      lsRemoveRaw(LASTIDS_KEY);
+      return Promise.resolve({ ok: true, local: true });
+    }
+    saveSynced();
+    saveLastIds();
+    var code = state.family.invite_code;
+    return enqueue("reset-records", function () {
+      return api("/api/family", { method: "POST", body: { action: "reset-records", code: code } })
+        .then(function () {
+          lastVersion = "";
+          return fetchSnapshot("reset-records", { force: true, refreshModal: false });
+        })
+        .then(function () { toast("가족 공간에 동기화된 기록도 모두 0으로 비웠어요"); })
+        .catch(function (e) {
+          console.warn("[애기어때 클라우드] 기록 초기화 실패:", e && e.message ? e.message : e);
+          toast("가족 공간 기록을 비우지 못했어요 · 잠시 후 다시 시도해 주세요");
+        });
+    });
+  }
+
   /* ---------- boot ---------- */
   function onBoardReady() {
     boardReady = true;
@@ -1333,5 +1361,6 @@
     askCoach: askCoach,
     refresh: function () { return fetchSnapshot("manual", { force: true }); },
     getState: function () { return { family: state.family, member: state.member, storage: state.storage, lastSyncAt: state.lastSyncAt }; },
+    resetRecords: resetFamilyRecords,
   };
 })();

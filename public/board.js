@@ -614,7 +614,7 @@
     },
     food: {
       newborn: [
-        { q: '이유식 언제 시작하나요?', a: '만 4~6개월 사이, 목을 가누고 음식에 관심을 보이며 숟가락을 혀로 밀어내지 않을 때 시작해요. 하늘이는 아직 생후 42일이라 모유·분유만으로 충분해요.' },
+        { q: '이유식 언제 시작하나요?', a: '만 4~6개월 사이, 목을 가누고 음식에 관심을 보이며 숟가락을 혀로 밀어내지 않을 때 시작해요. 아직 신생아라면 모유·분유만으로 충분해요.' },
         { q: '먼저 준비할 게 있나요?', a: '철분은 생후 4~6개월에 저장분이 다 소진돼요. 6개월 전후 첫 이유식으로 철분이 든 쌀미음·고기·철분제(소아과 상담)를 준비해요.' },
         { q: '물은 언제부터 먹이나요?', a: '이유식을 시작하는 6개월 무렵부터 숟가락이나 컵으로 조금씩 물을 연습해요. 그 전에는 모유·분유로 수분이 충분해요.' }
       ],
@@ -1819,7 +1819,19 @@
   const CHILD_GENDERS = [{ id: '', label: '선택 안 함' }, { id: 'girl', label: '여아' }, { id: 'boy', label: '남아' }];
   const CHILD_FEEDINGS = [{ id: '', label: '선택 안 함' }, { id: 'breast', label: '모유' }, { id: 'formula', label: '분유' }, { id: 'mixed', label: '혼합' }];
   const CHILD_PHOTO_MAX = 200;
-  const DEFAULT_SIBLING = { id: 'sib1', name: '하랑이', stage: 'toddler', emoji: '🌿', color: '#D96B4B' };
+  /* 첫 설치 · 초기 설정 기본 아이 2명 — 신생아(생후 3주 · 0개월)와 돌쟁이(돌 지난 13개월) */
+  const DEFAULT_CHILD = { id: 'main', name: '신생아', stage: 'newborn', emoji: '🌙', color: '#5B6E58' };
+  const DEFAULT_SIBLING = { id: 'sib1', name: '돌쟁이', stage: 'toddler', emoji: '🌿', color: '#D96B4B' };
+  const DEFAULT_AGE_DAYS = { newborn: 21, solids: 180, toddler: 395 };
+  function defaultBirthDateFor(stage) {
+    return ymd(Date.now() - (DEFAULT_AGE_DAYS[stage] || DEFAULT_AGE_DAYS.newborn) * 86400000);
+  }
+  function freshDefaultChildren() {
+    return [
+      cleanChild(Object.assign({}, DEFAULT_CHILD, { birthDate: defaultBirthDateFor(DEFAULT_CHILD.stage) }), 0),
+      cleanChild(Object.assign({}, DEFAULT_SIBLING, { birthDate: defaultBirthDateFor(DEFAULT_SIBLING.stage) }), 1)
+    ];
+  }
 
   function validStage(s) { return (s === 'newborn' || s === 'solids' || s === 'toddler') ? s : null; }
   function validGender(s) { return (s === 'girl' || s === 'boy') ? s : ''; }
@@ -1843,10 +1855,14 @@
   }
 
   function defaultChildren() {
-    const legacyName = ((lsGet(K.name) || '').trim().slice(0, 10)) || '하늘이';
-    const legacyStage = validStage(lsGet(K.stage)) || 'newborn';
+    const legacyName = ((lsGet(K.name) || '').trim().slice(0, 10));
+    const legacyStage = validStage(lsGet(K.stage));
+    /* 아주 처음 여는 기기(저장된 이름·단계 없음)는 신생아 · 돌쟁이 기본 세팅 그대로 보여 준다 */
+    if (!legacyName && !legacyStage) return freshDefaultChildren();
+    const legacyName2 = legacyName || DEFAULT_CHILD.name;
+    const legacyStage2 = legacyStage || DEFAULT_CHILD.stage;
     return [
-      cleanChild({ id: 'main', name: legacyName, stage: legacyStage, emoji: '🌙', color: '#5B6E58' }, 0),
+      cleanChild({ id: 'main', name: legacyName2, stage: legacyStage2, emoji: '🌙', color: '#5B6E58' }, 0),
       cleanChild(Object.assign({}, DEFAULT_SIBLING), 1)
     ];
   }
@@ -1920,7 +1936,8 @@
     photo: { label: '성장컷', done: '성장컷을 0컷으로 비웠어요' },
     food: { label: '이유식 기록', done: '이유식·알레르기 기록을 모두 0으로 비웠어요' },
     vaccine: { label: '필수예방접종 기록', done: '필수예방접종 완료 기록을 모두 비웠어요' },
-    checkup: { label: '영유아·치아검진 기록', done: '건강검진·치아검진·발달체크 기록을 모두 비웠어요' }
+    checkup: { label: '영유아·치아검진 기록', done: '건강검진·치아검진·발달체크 기록을 모두 비웠어요' },
+    sound: { label: '사운드&동화 즐겨찾기·최근 곡', done: '사운드&동화 즐겨찾기·최근 곡을 모두 비웠어요' }
   };
   function resetFlag(name, id) { return lsGet(ck(RESET_FLAGS[name], id)) === '1'; }
   function setResetFlag(name, on, id) {
@@ -1996,6 +2013,21 @@
       });
     });
   }
+  /* ---------- ⑧ 사운드&동화 — 즐겨찾기 · 마지막 곡 · 재생 설정 ---------- */
+  function resetSoundState() {
+    if (sfxAudio) {
+      try { sfxAudio.pause(); } catch (e) { /* ignore */ }
+      try { sfxAudio.removeAttribute('src'); } catch (e) { /* ignore */ }
+      try { sfxAudio.dataset.track = ''; } catch (e) { /* ignore */ }
+    }
+    sfx.playing = false; sfx.startedAt = 0; sfx.timerEnd = 0; sfx.timerMin = 0;
+    sfx.trackId = null; sfx.tab = null; sfx.filter = null; sfx.vol = null;
+    ['bh_sfx_track', 'bh_sfx_tab'].forEach(function (k) { try { window.sessionStorage.removeItem(k); } catch (e) { /* ignore */ } });
+  }
+  function resetSoundFor() {
+    [K.soundFavs, K.soundVol, K.soundMode].forEach(function (k) { removeKeyIfPresent(k); });
+    resetSoundState();
+  }
   function resetTabFor(tab, id) {
     const cid = id || activeChildId();
     if (tab === 'feed') resetFeedFor(cid);
@@ -2005,15 +2037,63 @@
     else if (tab === 'food') resetFoodFor(cid);
     else if (tab === 'vaccine') resetVaccineFor(cid);
     else if (tab === 'checkup') resetCheckupFor(cid);
+    else if (tab === 'sound') resetSoundFor();
   }
-  function resetAllTabsFor(id) {
-    const cid = id || activeChildId();
-    resetFeedFor(cid); resetDiaperFor(cid); resetHospitalFor(cid);
-    resetPhotoFor(cid); resetFoodFor(cid); resetVaccineFor(cid); resetCheckupFor(cid);
-    if (cid === activeChildId()) {
-      pendingStoolNote = ''; uploadError = ''; sliderTemp = null; photoFilter = 'all'; photoAgeFilter = 'all';
-      stoolCheck = { photo: null, color: null, chips: {} }; rashCheck = { photo: null, color: null, chips: {} };
-      resetMedDraft();
+
+  /* =========================================================
+     🧹 내 아이로 재설정 — 8개 탭 · 모든 아이의 기록을 통째로 0으로 비운다
+     ① 수유·수면(타이머 · 24시간 일과표 · 7일 리듬)
+     ② 기저귀  ③ 병원·체온(해열제 타이머)  ④ 필수예방접종
+     ⑤ 이유식(메뉴 · 재료 · 알레르기)  ⑥ 성장컷(사진 · 키/몸무게)
+     ⑦ 영유아·치아검진(검진일 · 발달 도장)  ⑧ 사운드&동화(즐겨찾기 · 최근 곡)
+     아이별 '@id' 키까지 접두어로 쓸어 모아 지우고, 마지막에 초기화
+     플래그(bh_reset_*)를 모든 아이에게 다시 켜서 예시 기록의 재부활도 막는다.
+     ========================================================= */
+  const RECORD_KEY_PREFIXES = [
+    /* ① 수유·수면 · 실시간 모유/수면 타이머 · 24시간 일과표 · 최근 7일 리듬 · 직전 입력값 */
+    'bh_log_', 'bh_sleep_start', 'bh_feed_timer', 'bh_day_history', 'bh_feed_last_',
+    /* ② 기저귀 — bh_log_ 의 소변·대변 기록 + bh_reset_diaper 플래그 */
+    /* ③ 병원·체온 · 해열제 타이머 · 투약 기록 */
+    'bh_temp_last', 'bh_med_at', 'bh_med_dose_', 'bh_med_alert_marks',
+    /* ④ 필수예방접종 — 접종일 · 시기 미리 알림 */
+    'bh_vax_', 'bh_vremind',
+    /* ⑤ 이유식 — 먹은 메뉴 · 먹어본 재료 · 알레르기 반응 · 준비 신호 */
+    'bh_meal_', 'bh_food_', 'bh_allergy_', 'bh_ready_',
+    /* ⑥ 성장컷 — 사진 · 공유 기록 */
+    'bh_photo_', 'bh_last_share',
+    /* ⑦ 영유아·치아검진 — 검진일 · 키/몸무게 메모 · 발달 체크 도장 */
+    'bh_chkmeta_', 'bh_dev_',
+    /* ⑧ 사운드&동화 — 즐겨찾기 · 마지막 곡 · 재생 설정 */
+    'bh_sound_favs', 'bh_sound_vol', 'bh_sound_mode', 'bh_sfx_track', 'bh_sfx_tab',
+    /* 기기에 남는 기록 — 초기화 플래그 · AI 코치 대화 · 장바구니 · SNS 설정 */
+    'bh_reset_', 'bh_coach_chat@', 'bh_coach_quote', 'bh_cart_', 'bh_sns_'
+  ];
+  const RECORD_RESET_FLAGS = ['feed', 'diaper', 'hospital', 'photo', 'food'];
+  function wipeAllRecords() {
+    /* 1) 접두어에 걸리는 기록 키를 아이 범위(@id)까지 전부 제거 */
+    lsKeys().forEach(function (k) {
+      for (let i = 0; i < RECORD_KEY_PREFIXES.length; i++) {
+        if (k.indexOf(RECORD_KEY_PREFIXES[i]) === 0) { lsRemove(k); break; }
+      }
+    });
+    /* 2) 화면(메모리) 상태 — 열려 있던 초안 · 사진 점검 · 타이머 · 사운드 재생 */
+    feedDraft = null; timelineSel = ''; weekSelYmd = '';
+    pendingStoolNote = ''; stoolCheck = { photo: null, color: null, chips: {} };
+    rashCheck = { photo: null, color: null, chips: {} };
+    sliderTemp = null; resetMedDraft();
+    photoFilter = 'all'; photoAgeFilter = 'all'; uploadError = '';
+    foodDraft = null; foodHistFilter = 'all'; foodHistIng = ''; foodRecipeStage = '';
+    vaxFilter = 'upcoming';
+    activeQ = null; teaserOpen = false; snsFlash = null;
+    clearTabResetArm(); clearTileResetArm();
+    resetSoundState();
+    /* 3) 모든 아이에게 초기화 플래그를 켜서 예시 기록이 다시 살아나지 않게 */
+    getChildren().forEach(function (c) {
+      RECORD_RESET_FLAGS.forEach(function (name) { setResetFlag(name, true, c.id); });
+    });
+    /* 4) 가족 공간(Supabase)에 동기화된 기록도 함께 지운다 */
+    if (window.SsukssukiCloud && window.SsukssukiCloud.resetRecords) {
+      try { window.SsukssukiCloud.resetRecords(); } catch (e) { /* ignore */ }
     }
   }
   function clearTabResetArm() {
@@ -2065,13 +2145,14 @@
     }
     return true;
   }
-  /* 기본 샘플(하늘이 · 하랑이)로 되돌리기 — 저장된 기록 키(main·sib1)는 그대로 둔다 */
+  /* 🧹 아이 재설정 — 기본 세팅(신생아 · 돌쟁이)으로 되돌리고 8개 탭 모든 기록도 0으로 비운다 */
   function resetSampleChildren() {
-    lsSet(K.name, '하늘이');
-    lsSet(K.stage, 'newborn');
-    const list = defaultChildren();
+    lsSet(K.name, DEFAULT_CHILD.name);
+    lsSet(K.stage, DEFAULT_CHILD.stage);
+    const list = freshDefaultChildren();
     saveChildren(list);
     lsSet(K.activeChild, 'main');
+    wipeAllRecords();
     return list;
   }
   function switchChild(id) {
@@ -2545,6 +2626,11 @@
     const hist = dayHistoryGet();
     const cur = hist[today] || {};
     if (cur.ml === day.totalMl && cur.breast === day.breastCount && cur.sleepMin === day.sleepMin && cur.pumpMl === day.pumpMl && cur.diaper === day.diaperTotal) return;
+    /* 기록이 하나도 없는 빈 날(초기화 직후 포함)은 '0' 기록을 남기지 않는다 */
+    if (!day.totalMl && !day.breastCount && !day.pumpCount && !day.sleepMin && !day.diaperTotal) {
+      if (hist[today]) { delete hist[today]; if (Object.keys(hist).length) lsSet(ck(K.dayHistory), JSON.stringify(hist)); else lsRemove(ck(K.dayHistory)); }
+      return;
+    }
     hist[today] = { ml: day.totalMl, breast: day.breastCount, pumpMl: day.pumpMl, sleepMin: day.sleepMin, diaper: day.diaperTotal };
     const keys = Object.keys(hist).sort();
     while (keys.length > 14) { delete hist[keys.shift()]; }
@@ -4017,13 +4103,14 @@
           const b = $('#tileModal [data-tile-reset-all]');
           if (b) b.focus({ preventScroll: true });
         } else {
-          const nm = getName();
-          resetAllTabsFor(activeChildId());
+          wipeAllRecords();
           clearTileResetArm();
           closeTileModal();
+          activeQ = null; photoFilter = 'all'; photoAgeFilter = 'all'; teaserOpen = false;
+          resetCheckState(); commOpenPost = null; commCmtDraft = '';
           renderHeader(); renderBoard(); updateStatus();
           if (openWidget) renderPanel({ resetScroll: true });
-          toast(nm + '의 모든 탭 기록을 0으로 비웠어요 · 이제 내 아이로 새로 시작해요');
+          toast('모든 아이 · 8개 탭 기록을 0으로 비웠어요 · 이제 내 아이로 새로 시작해요');
         }
         return;
       }
@@ -4063,9 +4150,9 @@
     }).join('');
     const resetZone = '<div class="modal-reset-zone" role="group" aria-label="모든 탭 기록 초기화">' +
         '<b class="modal-reset-title">🌱 내 아이로 새로 시작하기</b>' +
-        '<p class="modal-reset-desc">' + esc(getName()) + '의 7개 기록 탭(수유·수면 · 기저귀 · 병원·체온 · 성장컷 · 이유식 · 필수예방접종 · 영유아·치아검진)을 한 번에 0으로 비워요. 아이 이름 · 생년월일 · D-day · 폴더 설정은 그대로 남아요.</p>' +
+        '<p class="modal-reset-desc">모든 아이의 8개 탭 기록(수유·수면 · 기저귀 · 병원·체온 · 필수예방접종 · 이유식 · 성장컷 · 영유아·치아검진 · 사운드&동화)을 한 번에 0으로 비워요. 아이 이름 · 생년월일 · D-day · 폴더 설정은 그대로 남아요.</p>' +
         '<button type="button" class="modal-reset-all' + (tileResetArmed ? ' is-armed' : '') + '" data-tile-reset-all>' +
-          (tileResetArmed ? '한 번 더 누르면 ' + esc(getName()) + '의 모든 기록을 비워요' : '모든 탭 기록 0으로 비우기 (내 아이로 새로 시작)') + '</button>' +
+          (tileResetArmed ? '한 번 더 누르면 모든 아이 · 8개 탭 기록을 전부 비워요' : '모든 탭 기록 0으로 비우기 (내 아이로 재설정)') + '</button>' +
         (tileResetArmed ? '<button type="button" class="modal-reset-cancel" data-tile-reset-cancel>취소</button>' : '') +
       '</div>';
     body.innerHTML = '<p class="cf-hint">홈 화면에 보여 줄 폴더를 고르고 <b>▲ ▼</b>로 순서를 바꿔요 · 홈 보드에서 타일을 <b>길게 눌러</b>도 바로 순서를 바꿀 수 있어요 · 수유·수면은 히어로 카드로 맨 위 고정 · 끈 폴더는 홈에서 빠지고 남은 폴더가 빈칸 없이 채워져요.</p>' +
@@ -5217,12 +5304,13 @@
       '</div>' +
       (onlyOne ? '<p class="cf-hint cf-single-hint">아이가 한 명일 때는 지우지 않고 편집만 할 수 있어요 · 이름·생년월일·사진·아이콘은 자유롭게 바꿀 수 있어요.</p>' : '') +
       (m.mode === 'edit' ? '<div class="cf-reset-all-row" role="group" aria-label="모든 탭 기록 초기화">' +
-        '<b class="cf-reset-all-title">🌱 내 아이로 새로 시작하기</b>' +
-        '<p class="cf-reset-all-desc">' + esc(m.name.trim() || getName()) + '의 7개 기록 탭을 한 번에 0으로 비워요. 이름 · 생년월일 · D-day · 설정은 그대로 남아요.</p>' +
-        '<button type="button" class="cf-reset-all-btn' + (m.confirmResetAll ? ' is-armed' : '') + '" data-act="cf-reset-all">' + (m.confirmResetAll ? '한 번 더 누르면 모든 기록을 비워요' : '모든 탭 기록 0으로 비우기 (내 아이로 새로 시작)') + '</button>' +
+        '<b class="cf-reset-all-title">🌱 내 아이로 새로 시작하기 · 모든 기록 0으로</b>' +
+        '<p class="cf-reset-all-desc">모든 아이의 8개 탭 기록(수유·수면 · 기저귀 · 병원·체온 · 필수예방접종 · 이유식 · 성장컷 · 영유아·치아검진 · 사운드&동화)을 한 번에 0으로 비워요. 이름 · 생년월일 · D-day · 설정은 그대로 남아요.</p>' +
+        '<button type="button" class="cf-reset-all-btn' + (m.confirmResetAll ? ' is-armed' : '') + '" data-act="cf-reset-all">' + (m.confirmResetAll ? '한 번 더 누르면 모든 아이 · 8개 탭 기록을 전부 비워요' : '모든 탭 기록 0으로 비우기 (내 아이로 재설정)') + '</button>' +
         (m.confirmResetAll ? '<button type="button" class="cf-reset-all-cancel" data-act="cf-reset-all-cancel">취소</button>' : '') +
       '</div>' : '') +
-      (m.mode === 'edit' ? '<div class="cf-reset-row"><button type="button" class="cf-reset-btn' + (m.confirmReset ? ' is-armed' : '') + '" data-act="cf-reset-samples">' + (m.confirmReset ? '한 번 더 누르면 기본 샘플로 되돌려요' : '기본 샘플(하늘이·하랑이)로 되돌리기') + '</button></div>' : '') +
+      (m.mode === 'edit' ? '<div class="cf-reset-row"><p class="cf-reset-hint">아이 재설정 — 이름 · 생년월일 · 사진을 <b>신생아 · 돌쟁이</b> 기본 세팅으로 되돌리고, 8개 탭 모든 기록도 0으로 비워요.</p>' +
+        '<button type="button" class="cf-reset-btn' + (m.confirmReset ? ' is-armed' : '') + '" data-act="cf-reset-samples">' + (m.confirmReset ? '한 번 더 누르면 기본 세팅으로 되돌리고 모든 기록을 비워요' : '기본 세팅(신생아 · 돌쟁이)으로 되돌리기') + '</button></div>' : '') +
       '';
     updateChildModalLive();
   }
@@ -7375,7 +7463,7 @@
     if (tone === 'diary') {
       if (tpl === 'growth') return ['#육아일기', '#성장기록', '#인스타스토리', ddayTag];
       if (tpl === 'ootd') return ['#아기OOTD', '#오늘의무드', '#육아일기', '#성수쇼룸감성'];
-      return ['#육아일기', '#내돈내산', '#육아템', '#하늘이홈보드'];
+      return ['#육아일기', '#내돈내산', '#육아템', '#애기어때홈보드'];
     }
     if (tone === 'mz') {
       if (tpl === 'growth') return ['#오하운', '#육아기록', '#아기스타그램', '#담백육아'];
@@ -9082,15 +9170,13 @@
           renderChildModal();
           refocusModal('[data-act="cf-reset-all"]');
         } else {
-          const rid = childModal.id;
-          const nm = (childModal.name || '').trim() || getName();
-          resetAllTabsFor(rid);
+          wipeAllRecords();
           closeChildModal();
           activeQ = null; photoFilter = 'all'; photoAgeFilter = 'all'; teaserOpen = false;
           resetCheckState(); commOpenPost = null; commCmtDraft = '';
           renderHeader(); renderBoard(); updateStatus();
           if (openWidget) renderPanel({ resetScroll: true });
-          toast(nm + '의 모든 탭 기록을 0으로 비웠어요 · 이제 내 아이로 새로 시작해요');
+          toast('모든 아이 · 8개 탭 기록을 0으로 비웠어요 · 이제 내 아이로 새로 시작해요');
         }
       } else if (act === 'cf-reset-all-cancel') {
         if (childModal) { childModal.confirmResetAll = false; renderChildModal(); refocusModal('[data-act="cf-reset-all"]'); }
@@ -9108,7 +9194,7 @@
           renderBoard();
           if (openWidget) renderPanel({ resetScroll: true });
           updateStatus();
-          toast('기본 샘플(하늘이 · 하랑이)로 되돌렸어요');
+          toast('신생아 · 돌쟁이 기본 세팅으로 되돌리고 모든 기록을 0으로 비웠어요');
         }
       } else if (act === 'cf-save') {
         const inp = $('#cfName');

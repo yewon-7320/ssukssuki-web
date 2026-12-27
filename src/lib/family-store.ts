@@ -1228,3 +1228,71 @@ export async function toggleLike(input: {
   post.updated_at = nowIso();
   return { ok: true, post };
 }
+
+/* ============================================================
+   🧹 내 아이로 재설정 — 가족 공간에 동기화된 기록 전부 비우기
+   수유·수면·기저귀·병원·이유식 로그(care_logs) · 예방접종(vaccinations) ·
+   성장컷 사진(growth_photos + storage)을 가족 단위로 0건으로 만든다.
+   아이 프로필(children)과 커뮤니티 글은 남긴다.
+   ============================================================ */
+export interface ResetRecordsResult {
+  storage: StorageMode;
+  logs: number;
+  vaccinations: number;
+  photos: number;
+}
+
+export async function resetFamilyRecords(codeInput: string): Promise<ResetRecordsResult> {
+  const family = await findFamilyId(codeInput);
+
+  if (isSupabaseConfigured()) {
+    const sb = getSupabaseAdmin();
+    if (!sb) throw new StoreError("Supabase 연결을 확인해 주세요.", 500);
+
+    const { data: photoRows, error: photoReadError } = await sb
+      .from("growth_photos")
+      .select("storage_path")
+      .eq("family_id", family.id);
+    if (photoReadError) {
+      throw new StoreError(`사진 목록을 불러오지 못했어요: ${photoReadError.message}`, 500);
+    }
+    const paths = ((photoRows || []) as { storage_path?: string | null }[])
+      .map((row) => row.storage_path)
+      .filter((p): p is string => typeof p === "string" && p.length > 0);
+    if (paths.length) {
+      const { error: removeError } = await sb.storage.from(PHOTO_BUCKET).remove(paths);
+      if (removeError) console.error("[resetFamilyRecords storage]", removeError);
+    }
+
+    const logsRes = await sb.from("care_logs").delete({ count: "exact" }).eq("family_id", family.id);
+    if (logsRes.error) throw new StoreError(`기록을 비우지 못했어요: ${logsRes.error.message}`, 500);
+    const vaxRes = await sb.from("vaccinations").delete({ count: "exact" }).eq("family_id", family.id);
+    if (vaxRes.error) throw new StoreError(`예방접종 기록을 비우지 못했어요: ${vaxRes.error.message}`, 500);
+    const photoRes = await sb.from("growth_photos").delete({ count: "exact" }).eq("family_id", family.id);
+    if (photoRes.error) throw new StoreError(`사진 기록을 비우지 못했어요: ${photoRes.error.message}`, 500);
+
+    return {
+      storage: "supabase",
+      logs: logsRes.count || 0,
+      vaccinations: vaxRes.count || 0,
+      photos: photoRes.count || 0,
+    };
+  }
+
+  const state = mem();
+  const logsBefore = state.logs.length;
+  const vaxBefore = state.vax.length;
+  const photosBefore = state.photos.length;
+  state.logs = state.logs.filter((l) => l.family_id !== family.id);
+  state.vax = state.vax.filter((v) => v.family_id !== family.id);
+  state.photos
+    .filter((p) => p.family_id === family.id)
+    .forEach((p) => state.photoData.delete(p.storage_path));
+  state.photos = state.photos.filter((p) => p.family_id !== family.id);
+  return {
+    storage: "memory",
+    logs: logsBefore - state.logs.length,
+    vaccinations: vaxBefore - state.vax.length,
+    photos: photosBefore - state.photos.length,
+  };
+}

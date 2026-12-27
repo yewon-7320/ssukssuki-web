@@ -716,6 +716,8 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .cf-chip[aria-pressed="true"].is-rec::after { content: ' ✓'; }
 .cf-single-hint { margin-top: 10px; text-align: center; }
 .cf-reset-row { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); text-align: center; }
+.cf-reset-hint { margin: 0 0 4px; font-size: 11.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+.cf-reset-hint b { color: var(--ink-2); font-weight: 800; }
 .cf-reset-btn {
   min-height: 40px; padding: 0 8px; border: 0; background: transparent;
   font-size: 12px; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px;
