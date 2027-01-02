@@ -1,0 +1,132 @@
+# 애기어때 스토어 빌드 — GitHub Actions에서 Android 업로드용 .aab 생성 (iOS는 컴파일 확인용 unsigned archive)
+#
+# ▶ Android AAB (Play Console 업로드용)
+#   1) GitHub 저장소 Settings → Secrets and variables → Actions 에 아래 4개를 등록
+#        ANDROID_KEYSTORE_BASE64   : 업로드 키스토어(.jks) 파일을 base64로 인코딩한 문자열
+#                                    (예: `base64 -w0 upload-keystore.jks`)
+#        ANDROID_KEYSTORE_PASSWORD : 키스토어 비밀번호
+#        ANDROID_KEY_ALIAS         : 키 별칭 (예: upload)
+#        ANDROID_KEY_PASSWORD      : 키 비밀번호
+#   2) Actions 탭 → "Store Build (Android AAB · iOS archive)" → Run workflow
+#   3) 끝나면 Artifacts 의 `aegieottae-android-aab` 에서 app-release.aab 를 받아 Play Console 에 업로드
+#   ※ Secrets 없이 실행하면 서명 없는(unsigned) AAB 가 나옵니다 — 빌드 확인용이며 Play 업로드용으로는 서명이 필요합니다.
+#
+# ▶ iOS
+#   - `build_ios` 를 켜면 macOS 러너에서 서명 없는 아카이브 컴파일만 확인합니다(배포 인증서·프로파일 없이는 IPA 배포 불가).
+#   - App Store Connect 업로드는 Mac의 Xcode에서 Signing & Capabilities(Team 선택) 후 Archive → Distribute App으로 진행하세요.
+name: "Store Build (Android AAB · iOS archive)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_ios:
+        description: "iOS unsigned archive 컴파일 확인도 실행 (macOS)"
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - "store-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android release AAB
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Set up JDK 21 (Capacitor 8 / Android Gradle Plugin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Decode upload keystore (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            ls -la android/app/upload-keystore.jks
+          else
+            echo "ANDROID_KEYSTORE_BASE64 secret not set — skipping keystore decode."
+          fi
+
+      - name: Build release AAB
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ ! -f app/upload-keystore.jks ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set — building an UNSIGNED AAB (서명 없음: Play Console 업로드 불가, 빌드 확인용)"
+          fi
+          ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegieottae-android-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Gradle report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-reports
+          path: android/app/build/reports/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ios-archive:
+    name: iOS unsigned archive (compile check)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_ios }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Sync Capacitor iOS project
+        run: npx cap sync ios
+
+      - name: Build unsigned archive (no signing)
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Upload archive info
+        run: ls -la "$RUNNER_TEMP/App.xcarchive" && du -sh "$RUNNER_TEMP/App.xcarchive"
